@@ -1,4 +1,3 @@
-import { prisma } from "@/lib/prisma/client";
 import HeroSection from "@/components/public/HeroSection";
 import MarqueeSection from "@/components/public/MarqueeSection";
 import AnimatedProductGrid from "@/components/public/AnimatedProductGrid";
@@ -7,73 +6,79 @@ import EmailSubscriptionPopup from "@/components/public/EmailSubscriptionPopup";
 import PublicidadCarrusel from "@/components/public/PublicidadCarrusel";
 import SeccionEditorial from "@/components/public/SeccionEditorial";
 import type { ProductPublic } from "@/types";
-import { productHasStock } from "@/lib/stock";
 
-async function getLatestProducts(): Promise<ProductPublic[]> {
+import CategoriasSection from "@/components/public/CategoriasSection";
+import { getCategoryHighlights, getLatestProducts, type CategoryHighlight } from "@/lib/catalog";
+
+// Red de seguridad: además de invalidarse al cambiar stock, se regenera cada 5 min.
+export const revalidate = 300;
+
+async function getHomeProducts(): Promise<ProductPublic[]> {
   try {
-    const products = await prisma.product.findMany({
-      where: { is_published: true },
-      select: {
-        id: true, name: true, slug: true, description: true,
-        category: true, images: true, tags: true,
-        price_sale: true, stock: true, color_variants: true, is_published: true,
-        created_at: true, updated_at: true,
-      },
-      orderBy: { created_at: "desc" },
-    });
+    // Catálogo cacheado: solo productos con stock comprable.
+    return await getLatestProducts(8);
+  } catch {
+    return [];
+  }
+}
 
-    // Últimos 4 productos que tengan stock comprable en al menos un talle.
-    return products.filter(productHasStock).slice(0, 4).map((p) => ({
-      ...p,
-      price_sale: Number(p.price_sale),
-      created_at: p.created_at.toISOString(),
-      updated_at: p.updated_at.toISOString(),
-    })) as unknown as ProductPublic[];
+async function getCategories(): Promise<CategoryHighlight[]> {
+  try {
+    return await getCategoryHighlights(["remeras", "pantalones", "buzos"]);
   } catch {
     return [];
   }
 }
 
 export default async function HomePage() {
-  const products = await getLatestProducts();
+  const [products, categories] = await Promise.all([getHomeProducts(), getCategories()]);
 
   return (
     <>
       <EmailSubscriptionPopup />
 
-      {/* 1. Hero */}
+      {/* 1. Portada con foto WebGL y título gigante */}
       <HeroSection />
 
-      {/* 2. Carrusel de publicidades */}
-      <PublicidadCarrusel />
-
-      {/* 3. Marquee */}
+      {/* 2. Franja de texto que reacciona al scroll */}
       <MarqueeSection />
 
-      {/* 4. Últimos productos */}
+      {/* 3. Nuevos ingresos (scroll horizontal en compu) */}
       <AnimatedProductGrid products={products} />
 
-      {/* 5. Sección Urbano */}
+      {/* 4. Comprá por categoría */}
+      <CategoriasSection items={categories} />
+
+      {/* 5. Lookbook Urbano */}
       <SeccionEditorial
-        label="COLECCIÓN"
+        label="LOOKBOOK · 01"
         title="URBANO"
+        description="Siluetas amplias, denim lavado y texturas que aguantan la calle. Para moverse por la ciudad con presencia."
+        href="/tienda?categoria=pantalones"
+        dark
         images={[
           { src: "/publicidades/urbano/imagen-1.jpeg", alt: "Colección Urbano VALMONT - imagen 1" },
           { src: "/publicidades/urbano/imagen-2.jpeg", alt: "Colección Urbano VALMONT - imagen 2" },
         ]}
       />
 
-      {/* 6. Sección Old Money */}
+      {/* 6. Campaña (carrusel) */}
+      <PublicidadCarrusel />
+
+      {/* 7. Lookbook Old Money */}
       <SeccionEditorial
-        label="COLECCIÓN"
+        label="LOOKBOOK · 02"
         title="OLD MONEY"
+        description="Tejidos nobles, tonos tierra y cortes limpios. Elegancia sin esfuerzo, de día o de noche."
+        href="/tienda?categoria=buzos"
+        reverse
         images={[
           { src: "/publicidades/oldmoney/imagen-1.jpeg", alt: "Colección Old Money VALMONT - imagen 1" },
           { src: "/publicidades/oldmoney/imagen-2.jpeg", alt: "Colección Old Money VALMONT - imagen 2" },
         ]}
       />
 
-      {/* 7. Nuestra esencia */}
+      {/* 8. Manifiesto */}
       <EssenceSection />
     </>
   );

@@ -170,3 +170,72 @@
     display: none;
   }
 }
+
+/* Entrada de tarjetas de producto (tienda): corta y por tarjeta */
+@keyframes cardReveal {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.card-reveal {
+  animation: cardReveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-reveal { animation: none; }
+}
+
+/* ── FX VALMONT (rediseño) ─────────────────────────────────── */
+
+/* Cursor propio (solo con mouse) */
+html.has-custom-cursor,
+html.has-custom-cursor * { cursor: none !important; }
+.vm-cursor {
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border-radius: 9999px;
+  background: var(--brand-cream);
+  mix-blend-mode: difference;
+  display: flex; align-items: center; justify-content: center;
+  transition: width .3s cubic-bezier(.22,1,.36,1), height .3s cubic-bezier(.22,1,.36,1),
+              margin .3s cubic-bezier(.22,1,.36,1), background-color .3s;
+}
+.vm-cursor[data-state="hover"] { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+.vm-cursor[data-state="label"] {
+  width: 84px; height: 84px; margin: -42px 0 0 -42px;
+  mix-blend-mode: normal; background: var(--brand-cream);
+}
+.vm-cursor-label {
+  font-family: var(--font-inter), sans-serif; font-size: 11px; font-weight: 600;
+  letter-spacing: .18em; color: var(--brand-green);
+  opacity: 0; transform: scale(.6); transition: opacity .2s, transform .3s;
+}
+.vm-cursor[data-state="label"] .vm-cursor-label { opacity: 1; transform: scale(1); }
+
+/* Grano de película sobre todo el sitio */
+.vm-grain {
+  position: fixed; inset: -50%; z-index: 60; pointer-events: none;
+  opacity: .045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1s steps(6) infinite;
+}
+@keyframes grain {
+  0%,100% { transform: translate(0,0); }
+  20% { transform: translate(-4%,3%); }
+  40% { transform: translate(3%,-5%); }
+  60% { transform: translate(-6%,-2%); }
+  80% { transform: translate(5%,4%); }
+}
+
+/* Zoom lento para fotos (fallback sin WebGL) */
+@keyframes kenburns { from { transform: scale(1.08); } to { transform: scale(1); } }
+.kenburns { animation: kenburns 2.8s cubic-bezier(.22,1,.36,1) both; }
+
+/* Texto con solo contorno */
+.text-outline-cream { color: transparent; -webkit-text-stroke: 1.5px var(--brand-cream); }
+.text-outline-green { color: transparent; -webkit-text-stroke: 1.5px var(--brand-green); }
+
+/* Máscara para revelar líneas de texto desde abajo */
+.line-mask { display: block; overflow: hidden; padding-bottom: .04em; }
+.line-mask > span { display: inline-block; will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-grain, .kenburns { animation: none; }
+}

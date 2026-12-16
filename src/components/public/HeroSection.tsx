@@ -4,89 +4,136 @@ import { useRef } from "react";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import { gsap } from "@/lib/gsap";
+import WebGLImage from "./fx/WebGLImage";
+import Magnetic from "./fx/Magnetic";
 
 const TITLE = "VALMONT";
 
+/**
+ * Portada: foto de campaña a pantalla completa con efecto WebGL, título
+ * gigante que entra letra por letra y parallax al scrollear.
+ * Para cambiar la foto, reemplazá HERO_IMAGE (ideal: vertical/horizontal,
+ * luz dura, fondo urbano, espacio libre para el texto).
+ */
+const HERO_IMAGE = "/publicidades/carrusel/imagen-1.jpeg";
+
 export default function HeroSection() {
-  const containerRef = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLElement>(null);
 
   useGSAP(
     () => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-      const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
+      const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
+      tl.from(".hero-curtain", { scaleY: 1, duration: 1.1, ease: "expo.inOut" })
+        .from(".hero-letter", { yPercent: 110, duration: 1.3, stagger: 0.06 }, "-=0.45")
+        .from(".hero-line > span", { yPercent: 110, duration: 1, stagger: 0.08 }, "-=1.05")
+        .from(".hero-fade", { opacity: 0, y: 16, duration: 0.9, stagger: 0.08 }, "-=0.8");
 
-      tl.from(".hero-label", { x: -30, opacity: 0, duration: 0.8 })
-        .from(
-          ".hero-letter",
-          { y: 60, opacity: 0, duration: 0.8, stagger: 0.05 },
-          "-=0.4"
-        )
-        .from(".hero-sub", { y: 20, opacity: 0, duration: 0.8 }, "-=0.3")
-        .from(".hero-cta", { y: 30, opacity: 0, duration: 0.8 }, "-=0.5")
-        .from(".hero-scroll", { opacity: 0, duration: 0.6 }, "-=0.3");
+      // Parallax al scrollear: la foto baja y se oscurece, el título sube.
+      const st = { trigger: ref.current, start: "top top", end: "bottom top", scrub: true };
+      gsap.to(".hero-media", { yPercent: 18, scale: 1.06, ease: "none", scrollTrigger: st });
+      gsap.to(".hero-shade", { opacity: 0.75, ease: "none", scrollTrigger: st });
+      gsap.to(".hero-title", { yPercent: -35, ease: "none", scrollTrigger: st });
+      gsap.to(".hero-copy", { y: -80, opacity: 0, ease: "none", scrollTrigger: { ...st, end: "45% top" } });
     },
-    { scope: containerRef }
+    { scope: ref }
   );
 
   return (
     <section
-      ref={containerRef}
-      className="relative min-h-[90vh] bg-green-dark flex items-center justify-center overflow-hidden"
+      ref={ref}
+      className="relative h-[calc(100svh-6rem)] min-h-[600px] bg-green-dark text-brand-cream overflow-hidden"
     >
-      {/* geometric pattern */}
-      <div
-        className="absolute inset-0 opacity-5"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(45deg,#e2e2d2 0,#e2e2d2 1px,transparent 0,transparent 50%)",
-          backgroundSize: "20px 20px",
-        }}
-      />
+      {/* Foto */}
+      <div className="hero-media absolute inset-0 will-change-transform">
+        <WebGLImage
+          src={HERO_IMAGE}
+          alt="Campaña VALMONT — nueva colección"
+          priority
+          strength={1.1}
+          focus={{ x: 0.5, y: 0.18 }}
+          className="h-full w-full"
+        />
+      </div>
 
-      <div className="relative z-10 text-center px-4 max-w-4xl mx-auto">
-        <p className="hero-label label-tag text-cream-dark mb-6 tracking-[0.3em]">
-          NUEVA COLECCIÓN
+      {/* Sombras para que el texto se lea */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-green-dark via-green-dark/25 to-green-dark/40" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-green-dark/70 via-transparent to-transparent" />
+      <div className="hero-shade pointer-events-none absolute inset-0 bg-green-dark opacity-0" />
+
+      {/* Telón de entrada */}
+      <div className="hero-curtain pointer-events-none absolute inset-0 z-30 origin-top scale-y-0 bg-green-dark" />
+
+      {/* Fila superior */}
+      <div className="relative z-10 mx-auto flex max-w-7xl items-start justify-between px-4 pt-8 sm:px-6 lg:px-8">
+        <p className="hero-fade label-tag text-[11px] tracking-[0.3em] text-cream-dark">
+          NUEVA COLECCIÓN · 2026
         </p>
-
-        <h1 className="font-bebas text-[clamp(80px,15vw,160px)] text-brand-cream leading-none tracking-wide">
-          {TITLE.split("").map((letter, i) => (
-            <span key={i} className="hero-letter inline-block">
-              {letter === " " ? " " : letter}
-            </span>
-          ))}
-        </h1>
-
-        <p className="hero-sub mt-4 text-brand-cream/80 text-lg max-w-md mx-auto">
-          Indumentaria urbano-elegante para quienes definen su propio estilo.
+        <p className="hero-fade label-tag hidden text-[11px] tracking-[0.3em] text-cream-dark sm:block">
+          ROSARIO — ARGENTINA
         </p>
+      </div>
 
-        <div className="hero-cta mt-12">
-          <Link
-            href="/tienda"
-            className="inline-block bg-brand-cream text-brand-green px-10 py-4 font-bold tracking-widest text-sm hover:bg-white transition-colors"
-          >
-            VER COLECCIÓN
-          </Link>
+      {/* Texto principal */}
+      <div className="hero-copy relative z-10 mx-auto mt-[12vh] max-w-7xl px-4 sm:px-6 lg:px-8">
+        <h2 className="font-bebas text-[clamp(44px,7vw,104px)] leading-[0.9]">
+          <span className="hero-line line-mask"><span>URBANO</span></span>
+          <span className="hero-line line-mask"><span className="text-outline-cream">ELEGANTE</span></span>
+        </h2>
+        <p className="hero-fade mt-6 max-w-sm text-sm leading-relaxed text-brand-cream/80 sm:text-base">
+          Indumentaria para quienes definen su propio estilo. Prendas pensadas
+          para la calle, terminadas como para una vidriera.
+        </p>
+        <div className="hero-fade mt-8 flex flex-wrap items-center gap-4">
+          <Magnetic>
+            <Link
+              href="/tienda"
+              className="group relative inline-flex items-center gap-3 overflow-hidden bg-brand-cream px-8 py-4 text-sm font-bold tracking-widest text-brand-green"
+            >
+              <span className="relative z-10">COMPRAR AHORA</span>
+              <span className="relative z-10 transition-transform duration-300 group-hover:translate-x-1">→</span>
+              <span className="absolute inset-0 origin-left scale-x-0 bg-white transition-transform duration-500 ease-out group-hover:scale-x-100" />
+            </Link>
+          </Magnetic>
+          <Magnetic>
+            <Link
+              href="#nuevos"
+              className="inline-flex items-center border border-brand-cream/50 px-8 py-4 text-sm font-bold tracking-widest text-brand-cream transition-colors hover:border-brand-cream hover:bg-brand-cream/10"
+            >
+              NUEVOS INGRESOS
+            </Link>
+          </Magnetic>
         </div>
       </div>
 
-      {/* scroll indicator */}
-      <div className="hero-scroll absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
-        <span className="label-tag text-cream-dark text-[10px] tracking-widest">SCROLL</span>
-        <div className="w-px h-10 bg-cream-dark/40 relative overflow-hidden">
-          <div
-            className="absolute top-0 left-0 w-full bg-brand-cream"
-            style={{ animation: "scrollLine 1.5s ease-in-out infinite" }}
-          />
-        </div>
+      {/* Título gigante */}
+      <h1
+        aria-label={TITLE}
+        className="hero-title pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center overflow-hidden pb-[1.5vw] pt-[2vw] font-bebas leading-[0.85] text-brand-cream"
+        style={{ fontSize: "clamp(96px, 21vw, 360px)" }}
+      >
+        {TITLE.split("").map((letter, i) => (
+          <span key={i} aria-hidden className="hero-letter inline-block">
+            {letter}
+          </span>
+        ))}
+      </h1>
+
+      {/* Indicador de scroll */}
+      <div className="hero-fade absolute right-6 top-1/2 z-10 hidden -translate-y-1/2 flex-col items-center gap-3 md:flex">
+        <span className="label-tag text-[10px] tracking-[0.3em] text-cream-dark [writing-mode:vertical-rl]">
+          SCROLL
+        </span>
+        <span className="relative h-16 w-px overflow-hidden bg-cream-dark/30">
+          <span className="absolute inset-x-0 top-0 h-1/2 animate-[scrollLine_1.6s_ease-in-out_infinite] bg-brand-cream" />
+        </span>
       </div>
 
       <style>{`
         @keyframes scrollLine {
-          0%   { height: 0; top: 0; }
-          50%  { height: 100%; top: 0; }
-          100% { height: 0; top: 100%; }
+          0%   { transform: translateY(-100%); }
+          100% { transform: translateY(200%); }
         }
       `}</style>
     </section>

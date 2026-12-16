@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma/client";
 import TiendaHeader from "@/components/public/TiendaHeader";
 import FiltrosBarra from "@/components/public/FiltrosBarra";
 import TiendaProductGrid from "@/components/public/TiendaProductGrid";
-import type { ProductPublic } from "@/types";
-import { productHasSizeInStock, productHasStock } from "@/lib/stock";
-import type { Prisma } from "../../../generated/prisma/client";
+import { queryCatalog } from "@/lib/catalog";
 
 const CATEGORY_LABELS: Record<string, string> = {
   remeras:    "Remeras",
@@ -31,55 +28,28 @@ export async function generateMetadata({
   };
 }
 
-async function getProducts(category?: string, size?: string, query?: string): Promise<ProductPublic[]> {
-  const where: Prisma.ProductWhereInput = { is_published: true };
-  if (category && category !== "todos") where.category = category;
-  if (query && query.trim().length >= 2) {
-    where.OR = [
-      { name:        { contains: query.trim(), mode: "insensitive" } },
-      { description: { contains: query.trim(), mode: "insensitive" } },
-    ];
-  }
-
-  const products = await prisma.product.findMany({
-    where,
-    select: {
-      id: true, name: true, slug: true, description: true,
-      category: true, images: true, tags: true,
-      price_sale: true, stock: true, color_variants: true, is_published: true,
-      created_at: true, updated_at: true,
-    },
-    orderBy: { created_at: "desc" },
-  });
-
-  // Solo productos con al menos un talle comprable (misma regla que el checkout).
-  // Si se filtra por talle, ese talle debe tener stock en algún color.
-  const filtered = products.filter((p) =>
-    size ? productHasSizeInStock(p, size) : productHasStock(p)
-  );
-
-  return filtered.map((p) => ({
-    ...p,
-    price_sale: Number(p.price_sale),
-    created_at: p.created_at.toISOString(),
-    updated_at: p.updated_at.toISOString(),
-  })) as unknown as ProductPublic[];
-}
-
 export default async function TiendaPage({
   searchParams,
 }: {
   searchParams: SearchParams;
 }) {
   const { categoria, talle, q } = await searchParams;
-  const products = await getProducts(categoria, talle, q);
+  // Solo la primera página se renderiza en el servidor; el resto llega con
+  // scroll infinito desde /api/catalog.
+  const page = await queryCatalog({ category: categoria, size: talle, q });
+  const filtersKey = `${categoria ?? ""}|${talle ?? ""}|${q ?? ""}`;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16">
       <FiltrosBarra categoria={categoria} talle={talle} q={q} />
       <div className="pt-8">
-        <TiendaHeader count={products.length} query={q} />
-        <TiendaProductGrid products={products} />
+        <TiendaHeader count={page.total} query={q} />
+        <TiendaProductGrid
+          key={filtersKey}
+          initialProducts={page.items}
+          initialNextOffset={page.nextOffset}
+          filters={{ categoria, talle, q }}
+        />
       </div>
     </div>
   );

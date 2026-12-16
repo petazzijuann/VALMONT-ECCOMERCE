@@ -107,3 +107,19 @@ export function invalidateCatalog() {
     console.warn("invalidateCatalog: no se pudo revalidar", err);
   }
 }
+
+export interface CategoryHighlight {
+  category: string;
+  count: number;
+  image: string | null;
+}
+
+/** Para la home: cantidad de productos con stock y una foto por categoría. */
+export async function getCategoryHighlights(categories: string[]): Promise<CategoryHighlight[]> {
+  const all = await getCatalog();
+  return categories.map((category) => {
+    const items = all.filter((p) => p.category === category);
+    const withImage = items.find((p) => p.images?.length);
+    return { category, count: items.length, image: withImage?.images[0] ?? null };
+  });
+}
