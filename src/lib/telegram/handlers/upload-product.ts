@@ -5,6 +5,7 @@ import { uploadToCloudinary } from "@/lib/cloudinary/upload";
 import { getSession, setSession, clearSession } from "../state";
 import { formatARS } from "@/lib/utils";
 import type { ColorVariant } from "@/types";
+import { invalidateCatalog } from "@/lib/catalog";
 
 const CATEGORIES = ["remeras", "pantalones", "buzos", "accesorios", "calzado"];
 
@@ -445,6 +446,7 @@ export async function handleCallback(ctx: Context) {
         is_published:   false,
       },
     });
+    invalidateCatalog();
 
     await clearSession(chatId);
     await ctx.reply(

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import type { ProductAdmin, StockMap, ColorVariant } from "@/types";
+import { isMultiColor as isMultiColorVariants } from "@/lib/stock";
 
 const SIZES_LETTERS = ["XS", "S", "M", "L", "XL", "XXL", "UNICO"] as const;
 const SIZES_PANTS   = ["36", "38", "40", "42", "44", "46"] as const;
@@ -91,7 +92,8 @@ export default function EditProductSheet({ product, open, onOpenChange, onSaved 
 
     const tags = form.tags.split(",").map((t) => t.trim()).filter(Boolean);
 
-    const hasVariants = form.colorVariants.length > 1;
+    // Misma regla que el checkout: multicolor si hay variantes y no es "Único".
+    const hasVariants = isMultiColorVariants(form.colorVariants as unknown as ColorVariant[]);
     const sizes       = getSizes(form.category);
 
     // Flat stock: use first variant if multi-color, otherwise form.stock
@@ -119,7 +121,11 @@ export default function EditProductSheet({ product, open, onOpenChange, onSaved 
       height_cm:    height_cm !== null && !isNaN(height_cm) ? height_cm : null,
     };
 
-    if (hasVariants) {
+    if (!hasVariants && form.colorVariants.length > 0) {
+      // Producto de un solo color: la variante "Único" guarda una copia del
+      // stock. Se sincroniza para que nunca quede desactualizada.
+      body.color_variants = form.colorVariants.map((v) => ({ ...v, stock: flatStock }));
+    } else if (hasVariants) {
       body.color_variants = form.colorVariants.map((v) => ({
         name:   v.name,
         images: v.images,
@@ -156,7 +162,7 @@ export default function EditProductSheet({ product, open, onOpenChange, onSaved 
     setForm((prev) => prev ? { ...prev, [key]: val } : prev);
   }
 
-  const isMultiColor = form.colorVariants.length > 1;
+  const isMultiColor = isMultiColorVariants(form.colorVariants as unknown as ColorVariant[]);
   const activeSizes  = getSizes(form.category);
 
   return (

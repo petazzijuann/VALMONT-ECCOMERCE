@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma/client";
 import { uploadToCloudinary } from "@/lib/cloudinary/upload";
 import { getSession, setSession, clearSession } from "../state";
 import type { ColorVariant } from "@/types";
+import { invalidateCatalog } from "@/lib/catalog";
 
 export async function handleAddFotos(ctx: Context) {
   const chatId = ctx.from!.id.toString();
@@ -220,6 +221,7 @@ export async function handleAddFotosCallback(ctx: Context) {
         images: updated[0].images,
       },
     });
+    invalidateCatalog();
 
     await clearSession(chatId);
     await ctx.reply(

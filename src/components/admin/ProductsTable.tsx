@@ -3,7 +3,8 @@
 import { useState, useRef, useEffect } from "react";
 import { Pencil, Trash2, Download } from "lucide-react";
 import useSWR from "swr";
-import type { ProductAdmin, StockMap, ColorVariant } from "@/types";
+import type { ProductAdmin } from "@/types";
+import { getPurchasableColors } from "@/lib/stock";
 import { formatARS, calculateMargin } from "@/lib/utils";
 import { downloadCSV, downloadXLSX } from "@/lib/export/products";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
@@ -178,10 +179,11 @@ export default function ProductsTable() {
                   </tr>
                 )
               : products?.map((p) => {
-                  const variants = (p.color_variants ?? []) as ColorVariant[];
-                  const totalUnits = variants.length > 0
-                    ? variants.reduce((sum, v) => sum + Object.values(v.stock).reduce((a, q) => a + q, 0), 0)
-                    : Object.values(p.stock as StockMap).reduce((s, q) => s + q, 0);
+                  // Misma regla que el checkout y la tienda (ver lib/stock.ts)
+                  const totalUnits = getPurchasableColors(p).reduce(
+                    (sum, c) => sum + Object.values(c.stock).reduce((a, q) => a + (Number(q) || 0), 0),
+                    0
+                  );
                   const margin = calculateMargin(p.price_sale, p.price_cost);
                   return (
                     <tr

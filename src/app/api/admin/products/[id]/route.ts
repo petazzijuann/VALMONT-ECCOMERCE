@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma/client";
+import { invalidateCatalog } from "@/lib/catalog";
 
 const stockSchema = z.record(z.string(), z.number().min(0));
 
@@ -41,6 +42,7 @@ export async function PATCH(
     where: { id },
     data: { is_published: body.is_published },
   });
+  invalidateCatalog();
 
   return NextResponse.json({ id: product.id, is_published: product.is_published });
 }
@@ -81,6 +83,7 @@ export async function PUT(
     },
   });
 
+  invalidateCatalog();
   return NextResponse.json({ ...updated, price_sale: Number(updated.price_sale), price_cost: Number(updated.price_cost) });
 }
 
@@ -102,5 +105,6 @@ export async function DELETE(
   }
 
   await prisma.product.delete({ where: { id } });
+  invalidateCatalog();
   return NextResponse.json({ ok: true });
 }

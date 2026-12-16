@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma/client";
 import { uploadToCloudinary } from "@/lib/cloudinary/upload";
 import { getSession, setSession, clearSession } from "../state";
 import type { ColorVariant } from "@/types";
+import { invalidateCatalog } from "@/lib/catalog";
 
 function parseStock(text: string): Record<string, number> | null {
   const stock: Record<string, number> = {};
@@ -187,12 +188,21 @@ export async function handleAddColorCallback(ctx: Context) {
       images: d.photos!,
       stock:  d.stock!,
     };
-    const updated = [...existing, newVariant];
+    // Si el producto era de un solo color ("Único"), al sumar un color pasa a
+    // ser multicolor: la variante "Único" se renombra y toma el stock real
+    // (product.stock). Si no, la tienda y el checkout ignorarían el color nuevo.
+    const base = existing.map((v) =>
+      v.name === "Único"
+        ? { ...v, name: "Original", stock: { ...(product.stock as Record<string, number>) } }
+        : v
+    );
+    const updated = [...base, newVariant];
 
     await prisma.product.update({
       where: { id: d.product_id! },
       data:  { color_variants: updated as object[] },
     });
+    invalidateCatalog();
 
     await clearSession(chatId);
     await ctx.reply(`✅ Color *${d.color_name}* agregado a *${d.product_name}* correctamente.`, { parse_mode: "Markdown" });

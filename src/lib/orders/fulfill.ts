@@ -1,6 +1,13 @@
 import { prisma } from "@/lib/prisma/client";
 import { crearOrdenEnvio } from "@/lib/andreani/client";
 import type { OrderItem, StockMap, CustomerAddress, ColorVariant } from "@/types";
+import { invalidateCatalog } from "@/lib/catalog";
+
+// En productos de un solo color la variante "Único" guarda una copia del
+// stock: se mantiene igual a `stock` para que no quede desactualizada.
+function syncSingleColor(variants: ColorVariant[], stock: StockMap): object[] {
+  return (variants ?? []).map((v) => (v.name === "Único" ? { ...v, stock: { ...stock } } : v));
+}
 
 export async function reserveStock(orderId: string) {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
@@ -35,9 +42,13 @@ export async function reserveStock(orderId: string) {
     } else {
       const stock = product.stock as StockMap;
       stock[item.size] = Math.max(0, (stock[item.size] ?? 0) - item.qty);
-      await prisma.product.update({ where: { id: item.product_id }, data: { stock } });
+      await prisma.product.update({
+        where: { id: item.product_id },
+        data: { stock, color_variants: syncSingleColor(colorVariants, stock) },
+      });
     }
   }
+  invalidateCatalog();
 }
 
 export async function fulfillOrder(orderId: string, paymentMethod: string) {
@@ -153,8 +164,12 @@ export async function releaseStock(orderId: string) {
     } else {
       const stock = product.stock as StockMap;
       stock[item.size] = (stock[item.size] ?? 0) + item.qty;
-      await prisma.product.update({ where: { id: item.product_id }, data: { stock } });
+      await prisma.product.update({
+        where: { id: item.product_id },
+        data: { stock, color_variants: syncSingleColor(colorVariants, stock) },
+      });
     }
   }
   await prisma.order.update({ where: { id: orderId }, data: { status: "cancelled" } });
+  invalidateCatalog();
 }

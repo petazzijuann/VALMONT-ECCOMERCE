@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma/client";
 import { getSession, setSession, clearSession } from "../state";
 import { formatARS } from "@/lib/utils";
 import type { ColorVariant } from "@/types";
+import { invalidateCatalog } from "@/lib/catalog";
 
 const PAYMENT_KEYBOARD = {
   inline_keyboard: [
@@ -360,6 +361,7 @@ export async function handleSaleCallback(ctx: Context) {
         },
       }),
     ]);
+    invalidateCatalog();
 
     await clearSession(chatId);
     const colorLine = d.color ? ` (${d.color})` : "";
