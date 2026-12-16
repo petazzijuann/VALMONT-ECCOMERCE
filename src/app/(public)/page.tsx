@@ -7,6 +7,7 @@ import EmailSubscriptionPopup from "@/components/public/EmailSubscriptionPopup";
 import PublicidadCarrusel from "@/components/public/PublicidadCarrusel";
 import SeccionEditorial from "@/components/public/SeccionEditorial";
 import type { ProductPublic } from "@/types";
+import { productHasStock } from "@/lib/stock";
 
 async function getLatestProducts(): Promise<ProductPublic[]> {
   try {
@@ -15,19 +16,19 @@ async function getLatestProducts(): Promise<ProductPublic[]> {
       select: {
         id: true, name: true, slug: true, description: true,
         category: true, images: true, tags: true,
-        price_sale: true, stock: true, is_published: true,
+        price_sale: true, stock: true, color_variants: true, is_published: true,
         created_at: true, updated_at: true,
       },
       orderBy: { created_at: "desc" },
-      take: 4,
     });
 
-    return products.map((p) => ({
+    // Últimos 4 productos que tengan stock comprable en al menos un talle.
+    return products.filter(productHasStock).slice(0, 4).map((p) => ({
       ...p,
       price_sale: Number(p.price_sale),
       created_at: p.created_at.toISOString(),
       updated_at: p.updated_at.toISOString(),
-    })) as ProductPublic[];
+    })) as unknown as ProductPublic[];
   } catch {
     return [];
   }

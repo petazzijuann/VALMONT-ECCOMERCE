@@ -5,13 +5,7 @@ import { ShoppingBag, Check } from "lucide-react";
 import { gsap } from "@/lib/gsap";
 import { useCartStore } from "@/store/cart";
 import type { ProductPublic, StockMap } from "@/types";
-
-const SIZE_ORDER_LETTERS = ["XS", "S", "M", "L", "XL", "XXL", "UNICO"];
-const SIZE_ORDER_PANTS   = ["36", "38", "40", "42", "44", "46"];
-
-function getSizeOrder(category: string) {
-  return category === "pantalones" ? SIZE_ORDER_PANTS : SIZE_ORDER_LETTERS;
-}
+import { isMultiColor, productHasStock, sizesInStock, sortSizes } from "@/lib/stock";
 
 type BtnStatus = "idle" | "loading" | "done";
 
@@ -25,12 +19,14 @@ export default function AddToCartSection({ product, selectedColor, onColorChange
   const variants         = product.color_variants;
   const hasMultipleColors = variants.length > 1;
 
+  const multiColor    = isMultiColor(variants);
   const activeVariant = variants.find((v) => v.name === selectedColor);
-  const activeStock   = (activeVariant?.stock ?? product.stock) as StockMap;
+  // Misma regla que el checkout: multicolor → stock del color; si no → stock general.
+  const activeStock   = (multiColor ? (activeVariant?.stock ?? product.stock) : product.stock) as StockMap;
   const activeImage   = activeVariant?.images?.[0] ?? product.images[0] ?? "";
 
-  const sizeOrder = getSizeOrder(product.category);
-  const allSizes  = sizeOrder.filter((s) => s in activeStock);
+  // Solo se muestran los talles con stock.
+  const allSizes  = sortSizes(sizesInStock(activeStock));
   const firstAvail = allSizes.find((s) => (activeStock[s] ?? 0) > 0) ?? null;
 
   const [selectedSize, setSelectedSize] = useState<string | null>(
@@ -40,12 +36,13 @@ export default function AddToCartSection({ product, selectedColor, onColorChange
   const [btnStatus, setBtnStatus] = useState<BtnStatus>("idle");
   const { addItem, openCart }     = useCartStore();
 
-  const noStock = allSizes.every((s) => (activeStock[s] ?? 0) === 0);
+  const noStock = allSizes.length === 0;
 
-  // Verdadero "sin stock global": ninguna variante (ni color ni talle) tiene unidades
-  const globalNoStock = variants.length > 0
-    ? variants.every((v) => Object.values(v.stock).every((q) => q === 0))
-    : noStock;
+  // Verdadero "sin stock global": ningún color ni talle tiene unidades
+  const globalNoStock = !productHasStock(product);
+
+  // Solo se ofrecen los colores que tienen stock.
+  const colorsWithStock = variants.filter((v) => sizesInStock(v.stock).length > 0);
 
   function handleSizeSelect(size: string) {
     if ((activeStock[size] ?? 0) === 0) return;
@@ -96,9 +93,8 @@ export default function AddToCartSection({ product, selectedColor, onColorChange
         <div>
           <p className="label-tag mb-3">COLOR: {selectedColor?.toUpperCase()}</p>
           <div className="flex flex-wrap gap-2">
-            {variants.map((v) => {
-              const active        = selectedColor === v.name;
-              const variantNoStock = Object.values(v.stock).every((q) => q === 0);
+            {colorsWithStock.map((v) => {
+              const active = selectedColor === v.name;
               return (
                 <button
                   key={v.name}
@@ -107,8 +103,6 @@ export default function AddToCartSection({ product, selectedColor, onColorChange
                   className={`px-4 h-10 border label-tag text-sm transition-colors ${
                     active
                       ? "bg-brand-green text-brand-cream border-brand-green"
-                      : variantNoStock
-                      ? "border-border text-muted-foreground opacity-50 cursor-not-allowed"
                       : "border-border hover:border-brand-green hover:bg-brand-green/5"
                   }`}
                 >

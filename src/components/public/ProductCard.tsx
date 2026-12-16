@@ -3,26 +3,18 @@ import Link from "next/link";
 import { formatARS } from "@/lib/utils";
 import type { ProductPublic } from "@/types";
 
-function hasStock(stock: Record<string, number> | undefined | null): boolean {
-  return Object.values(stock ?? {}).some((qty) => (qty ?? 0) > 0);
-}
+import { colorHasStock, getPurchasableColors, productSizesInStock } from "@/lib/stock";
 
 export default function ProductCard({ product }: { product: ProductPublic }) {
-  // Si el color principal está agotado pero alguna variante tiene stock,
-  // mostramos las imágenes y talles de ese color con stock.
-  const mainHasStock = hasStock(product.stock as Record<string, number>);
-  const variantWithStock = mainHasStock
-    ? null
-    : product.color_variants?.find((v) => hasStock(v.stock));
+  // Imágenes del primer color con stock comprable; talles = solo los que
+  // tienen stock en algún color (misma regla que el checkout).
+  const colors = getPurchasableColors(product);
+  const colorWithStock = colors.find(colorHasStock) ?? colors[0];
 
-  const images = variantWithStock?.images ?? product.images;
-  const stock = (variantWithStock?.stock ?? product.stock) as Record<string, number>;
-
+  const images = colorWithStock?.images?.length ? colorWithStock.images : product.images;
   const img1 = images[0];
   const img2 = images[1];
-  const sizes = Object.entries(stock)
-    .filter(([, qty]) => qty > 0)
-    .map(([size]) => size);
+  const sizes = productSizesInStock(product);
 
   return (
     <Link href={`/producto/${product.slug}`} className="group block">

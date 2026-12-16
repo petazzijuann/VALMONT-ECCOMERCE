@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 import type { Prisma } from "../../../generated/prisma/client";
-import type { ColorVariant, StockMap } from "@/types";
+import { productHasSizeInStock, productHasStock } from "@/lib/stock";
 
 const SELECT = {
   id: true,
@@ -28,31 +28,23 @@ export async function GET(request: NextRequest) {
 
   const where: Prisma.ProductWhereInput = { is_published: true };
   if (category) where.category = category;
-  if (size) {
-    where.stock = { path: [size], gt: 0 };
-  }
-
   const products = await prisma.product.findMany({
     where,
     select: SELECT,
     orderBy: { created_at: "desc" },
-    take: limit,
   });
 
+  // Solo productos con stock comprable (misma regla que el checkout).
+  // El filtro por talle contempla el stock de todos los colores.
   const serialized = products
+    .filter((p) => (size ? productHasSizeInStock(p, size) : productHasStock(p)))
+    .slice(0, Number.isFinite(limit) && limit > 0 ? limit : 100)
     .map((p) => ({
       ...p,
       price_sale: Number(p.price_sale),
       created_at: p.created_at.toISOString(),
       updated_at: p.updated_at.toISOString(),
-    }))
-    .filter((p) => {
-      const variants = (p.color_variants ?? []) as unknown as ColorVariant[];
-      if (variants.length > 0) {
-        return variants.some((v) => Object.values(v.stock).some((q) => q > 0));
-      }
-      return Object.values(p.stock as StockMap).some((q) => q > 0);
-    });
+    }));
 
   return NextResponse.json(serialized);
 }

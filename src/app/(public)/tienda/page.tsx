@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma/client";
 import TiendaHeader from "@/components/public/TiendaHeader";
 import FiltrosBarra from "@/components/public/FiltrosBarra";
 import TiendaProductGrid from "@/components/public/TiendaProductGrid";
-import type { ColorVariant, ProductPublic } from "@/types";
+import type { ProductPublic } from "@/types";
+import { productHasSizeInStock, productHasStock } from "@/lib/stock";
 import type { Prisma } from "../../../generated/prisma/client";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -51,27 +52,11 @@ async function getProducts(category?: string, size?: string, query?: string): Pr
     orderBy: { created_at: "desc" },
   });
 
-  const filtered = products.filter((p) => {
-    const mainStock = (p.stock as Record<string, number> | null) ?? {};
-    const variants = (p.color_variants as unknown as ColorVariant[] | null) ?? [];
-
-    // Un producto sin stock en ningún talle ni color no debe mostrarse,
-    // aunque su color principal esté agotado si otro color sí tiene stock.
-    const hasAnyStock =
-      Object.values(mainStock).some((qty) => (qty ?? 0) > 0) ||
-      variants.some((v) => Object.values(v.stock ?? {}).some((qty) => (qty ?? 0) > 0));
-    if (!hasAnyStock) return false;
-
-    // El filtro por talle considera tanto el color principal (stock) como
-    // los colores adicionales (color_variants), ya que un talle puede tener
-    // stock solo en una de las variantes de color.
-    if (size) {
-      if ((mainStock[size] ?? 0) > 0) return true;
-      return variants.some((v) => (v.stock?.[size] ?? 0) > 0);
-    }
-
-    return true;
-  });
+  // Solo productos con al menos un talle comprable (misma regla que el checkout).
+  // Si se filtra por talle, ese talle debe tener stock en algún color.
+  const filtered = products.filter((p) =>
+    size ? productHasSizeInStock(p, size) : productHasStock(p)
+  );
 
   return filtered.map((p) => ({
     ...p,
