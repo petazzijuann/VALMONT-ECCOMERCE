@@ -3,12 +3,12 @@ import MarqueeSection from "@/components/public/MarqueeSection";
 import AnimatedProductGrid from "@/components/public/AnimatedProductGrid";
 import EssenceSection from "@/components/public/EssenceSection";
 import EmailSubscriptionPopup from "@/components/public/EmailSubscriptionPopup";
-import PublicidadCarrusel from "@/components/public/PublicidadCarrusel";
+import PercheroInteractivo from "@/components/public/rack/PercheroInteractivo";
 import SeccionEditorial from "@/components/public/SeccionEditorial";
 import type { ProductPublic } from "@/types";
 
 import CategoriasSection from "@/components/public/CategoriasSection";
-import { getCategoryHighlights, getLatestProducts, type CategoryHighlight } from "@/lib/catalog";
+import { getCategoryHighlights, getLatestProducts, getRackProducts, type CategoryHighlight } from "@/lib/catalog";
 
 // Red de seguridad: además de invalidarse al cambiar stock, se regenera cada 5 min.
 export const revalidate = 300;
@@ -17,6 +17,14 @@ async function getHomeProducts(): Promise<ProductPublic[]> {
   try {
     // Catálogo cacheado: solo productos con stock comprable.
     return await getLatestProducts(8);
+  } catch {
+    return [];
+  }
+}
+
+async function getRack(): Promise<ProductPublic[]> {
+  try {
+    return await getRackProducts(14, 8);
   } catch {
     return [];
   }
@@ -31,7 +39,7 @@ async function getCategories(): Promise<CategoryHighlight[]> {
 }
 
 export default async function HomePage() {
-  const [products, categories] = await Promise.all([getHomeProducts(), getCategories()]);
+  const [products, categories, rack] = await Promise.all([getHomeProducts(), getCategories(), getRack()]);
 
   return (
     <>
@@ -62,8 +70,8 @@ export default async function HomePage() {
         ]}
       />
 
-      {/* 6. Campaña (carrusel) */}
-      <PublicidadCarrusel />
+      {/* 6. Perchero interactivo (rack + inspector) */}
+      <PercheroInteractivo products={rack} />
 
       {/* 7. Lookbook Old Money */}
       <SeccionEditorial

@@ -94,6 +94,18 @@ export async function getLatestProducts(limit = 8): Promise<ProductPublic[]> {
 }
 
 /**
+ * Prendas para el perchero de la home: evita repetir las de "Nuevos ingresos"
+ * (las primeras `skip`) y prioriza las que tienen 2+ fotos (frente y espalda).
+ */
+export async function getRackProducts(limit = 14, skip = 8): Promise<ProductPublic[]> {
+  const all = await getCatalog();
+  const pool = all.length - skip >= 6 ? all.slice(skip) : all;
+  const withBack = pool.filter((p) => p.images.length >= 2);
+  const rest = pool.filter((p) => p.images.length < 2);
+  return [...withBack, ...rest].slice(0, limit);
+}
+
+/**
  * Invalida el catálogo y las páginas de producto. Llamar después de crear,
  * editar o borrar productos, o de cambiar stock. Nunca tira error: fuera de
  * un request de Next (scripts) simplemente no hace nada.
