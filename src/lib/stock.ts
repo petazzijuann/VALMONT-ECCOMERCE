@@ -16,6 +16,10 @@ export interface PurchasableColor {
   name: string | null;
   images: string[];
   stock: StockMap;
+  /** Foto específica de la espalda, si se cargó. */
+  back: string | null;
+  /** Prenda colgada sin fondo, para el perchero. */
+  hanger: string | null;
 }
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL", "UNICO", "36", "38", "40", "42", "44", "46"];
@@ -40,9 +44,19 @@ export function getPurchasableColors(product: {
       name: v.name,
       images: v.images?.length ? v.images : (product.images ?? []),
       stock: (v.stock ?? {}) as StockMap,
+      back: v.back || null,
+      hanger: v.hanger || null,
     }));
   }
-  return [{ name: null, images: product.images ?? [], stock: (product.stock ?? {}) as StockMap }];
+  return [
+    {
+      name: null,
+      images: product.images ?? [],
+      stock: (product.stock ?? {}) as StockMap,
+      back: variants[0]?.back || null,
+      hanger: variants[0]?.hanger || null,
+    },
+  ];
 }
 
 export function sizesInStock(stock: StockMap | null | undefined): string[] {

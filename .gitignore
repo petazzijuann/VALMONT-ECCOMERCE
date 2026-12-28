@@ -41,3 +41,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# fotos generadas con IA (originales, pruebas y prompts; se suben a Cloudinary)
+/fotos-ia/

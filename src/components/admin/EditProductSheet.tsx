@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { X } from "lucide-react";
+import { cloudinaryLoader } from "@/lib/cloudinary/loader";
 import type { ProductAdmin, StockMap, ColorVariant } from "@/types";
 import { isMultiColor as isMultiColorVariants } from "@/lib/stock";
 
@@ -27,7 +29,7 @@ interface FormState {
   price_sale: string;
   price_cost: string;
   stock: Record<string, string>;
-  colorVariants: Array<{ name: string; images: string[]; stock: Record<string, string> }>;
+  colorVariants: Array<{ name: string; images: string[]; stock: Record<string, string>; back?: string | null; hanger?: string | null }>;
   tags: string;
   is_published: boolean;
   weight_kg: string;
@@ -51,6 +53,8 @@ function toForm(p: ProductAdmin): FormState {
       name:   v.name,
       images: v.images,
       stock:  Object.fromEntries(sizes.map((s) => [s, String(v.stock[s] ?? 0)])),
+      back:   v.back ?? null,
+      hanger: v.hanger ?? null,
     })),
     tags:         p.tags.join(", "),
     is_published: p.is_published,
@@ -132,6 +136,8 @@ export default function EditProductSheet({ product, open, onOpenChange, onSaved 
         stock:  Object.fromEntries(
           sizes.map((s) => [s, Math.max(0, parseInt(v.stock[s] ?? "0", 10) || 0)])
         ),
+        back:   v.back ?? null,
+        hanger: v.hanger ?? null,
       }));
     }
 
@@ -303,6 +309,60 @@ export default function EditProductSheet({ product, open, onOpenChange, onSaved 
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Foto de espalda: una por color, elegida entre las fotos cargadas */}
+          {form.colorVariants.some((v) => v.images.length > 0) && (
+            <div>
+              <label className="label-tag text-[10px] text-muted-foreground block mb-1">FOTO DE ESPALDA</label>
+              <p className="text-xs text-muted-foreground mb-3">
+                Tocá la foto que muestra la prenda de atrás. Si ninguna lo es, dejalo sin marcar y la percha no muestra BACK.
+              </p>
+              <div className="flex flex-col gap-3">
+                {form.colorVariants.map((variant, vi) => {
+                  // La espalda puede no estar en la galería: se muestra igual.
+                  const options = variant.back && !variant.images.includes(variant.back)
+                    ? [...variant.images, variant.back]
+                    : variant.images;
+                  return (
+                    <div key={variant.name}>
+                      {isMultiColor && (
+                        <p className="label-tag text-[10px] text-brand-green mb-1">{variant.name.toUpperCase()}</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {options.map((img, i) => {
+                          const selected = variant.back === img;
+                          return (
+                            <button
+                              key={img}
+                              type="button"
+                              aria-pressed={selected}
+                              aria-label={`Foto ${i + 1} de ${variant.name}: ${selected ? "quitar como espalda" : "usar como espalda"}`}
+                              onClick={() =>
+                                setField(
+                                  "colorVariants",
+                                  form.colorVariants.map((v, j) => (j === vi ? { ...v, back: selected ? null : img } : v))
+                                )
+                              }
+                              className={`relative h-24 w-[72px] overflow-hidden border-2 transition-colors ${
+                                selected ? "border-brand-green" : "border-border hover:border-muted-foreground"
+                              }`}
+                            >
+                              <Image src={img} alt="" fill loader={cloudinaryLoader} sizes="72px" className="object-cover" />
+                              {selected && (
+                                <span className="label-tag absolute inset-x-0 bottom-0 bg-brand-green py-0.5 text-center text-[9px] text-brand-cream">
+                                  ESPALDA
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

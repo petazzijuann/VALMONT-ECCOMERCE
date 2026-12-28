@@ -1,6 +1,7 @@
 import { unstable_cache, revalidateTag, revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma/client";
 import { productHasSizeInStock, productHasStock } from "@/lib/stock";
+import { hasBackPhoto } from "@/components/public/rack/rack-data";
 import type { ProductPublic } from "@/types";
 
 /**
@@ -95,13 +96,13 @@ export async function getLatestProducts(limit = 8): Promise<ProductPublic[]> {
 
 /**
  * Prendas para el perchero de la home: evita repetir las de "Nuevos ingresos"
- * (las primeras `skip`) y prioriza las que tienen 2+ fotos (frente y espalda).
+ * (las primeras `skip`) y prioriza las que tienen foto de espalda.
  */
 export async function getRackProducts(limit = 14, skip = 8): Promise<ProductPublic[]> {
   const all = await getCatalog();
   const pool = all.length - skip >= 6 ? all.slice(skip) : all;
-  const withBack = pool.filter((p) => p.images.length >= 2);
-  const rest = pool.filter((p) => p.images.length < 2);
+  const withBack = pool.filter(hasBackPhoto);
+  const rest = pool.filter((p) => !hasBackPhoto(p));
   return [...withBack, ...rest].slice(0, limit);
 }
 

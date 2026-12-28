@@ -7,23 +7,21 @@ import { colorHasStock, getPurchasableColors, sizesInStock, sortSizes } from "@/
  * Cada prenda sale del catálogo real (solo productos con stock). Por cada
  * color con stock se arma una variante:
  *   - FRONT = 1ra foto del color
- *   - BACK  = 2da foto del color (si no hay, se muestra un placeholder)
+ *   - BACK  = foto marcada como "Foto de espalda" en el admin
+ *   - HANGER = prenda sin fondo; es la que cuelga de la percha en la vista RACK
+ *              y como frente en el detalle. Sin ella se usa la tarjeta con foto.
  *
- * Para completar la vista BACK lo ideal es subir la foto de espalda como
- * SEGUNDA imagen del producto/color desde el admin. Si no querés tocar el
- * orden de las fotos, cargala acá en BACK_OVERRIDES con el slug del producto
- * y, opcionalmente, el nombre del color.
+ * La espalda nunca se deduce del orden de las fotos (la 2da suele ser la del
+ * modelo). Sin foto de espalda, la percha no ofrece la vista BACK.
  */
-export const BACK_OVERRIDES: Record<string, string | Record<string, string>> = {
-  // "remera-world": "https://res.cloudinary.com/.../espalda.jpg",
-  // "buzo-end-round": { Negro: "https://...", Gris: "https://..." },
-};
 
 export interface RackVariant {
   /** Nombre del color, o "ÚNICO" para productos de un solo color. */
   name: string;
   front: string | null;
   back: string | null;
+  /** Prenda sin fondo: si está, se cuelga de la percha en vez de la foto. */
+  hanger: string | null;
   sizes: string[];
 }
 
@@ -36,11 +34,9 @@ export interface RackPiece {
   variants: RackVariant[];
 }
 
-function backOverride(slug: string, color: string | null): string | null {
-  const o = BACK_OVERRIDES[slug];
-  if (!o) return null;
-  if (typeof o === "string") return o;
-  return (color && o[color]) || null;
+/** True si algún color con stock tiene foto de espalda. */
+export function hasBackPhoto(p: ProductPublic): boolean {
+  return getPurchasableColors(p).some((c) => colorHasStock(c) && !!c.back);
 }
 
 export function toRackPieces(products: ProductPublic[]): RackPiece[] {
@@ -53,7 +49,8 @@ export function toRackPieces(products: ProductPublic[]): RackPiece[] {
           return {
             name: c.name ?? "ÚNICO",
             front: imgs[0] ?? null,
-            back: backOverride(p.slug, c.name) ?? imgs[1] ?? null,
+            back: c.back,
+            hanger: c.hanger,
             sizes: sortSizes(sizesInStock(c.stock)),
           };
         });

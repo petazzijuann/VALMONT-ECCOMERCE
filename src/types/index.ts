@@ -22,6 +22,10 @@ export interface ColorVariant {
   name: string;
   images: string[];
   stock: Record<string, number>;
+  /** Foto específica de la espalda. Si falta, la web no muestra la vista BACK. */
+  back?: string | null;
+  /** Prenda colgada, sin fondo (PNG/WebP con transparencia), para el perchero. */
+  hanger?: string | null;
 }
 
 export interface ProductPublic {

@@ -14,7 +14,8 @@ import { toRackPieces, type RackPiece } from "./rack-data";
  *    el scroll horizontal del trackpad, con inercia. La prenda del centro se
  *    agranda y proyecta sombra; las prendas se balancean con el movimiento.
  *  - Vista DETALLE: una prenda colgada al centro, flechas para cambiar,
- *    etiquetas de color a la derecha y FRONT / BACK con giro.
+ *    etiquetas de color a la derecha y FRONT / BACK con giro (solo si la
+ *    prenda tiene foto de espalda).
  */
 
 type View = "rack" | "detail";
@@ -44,12 +45,28 @@ function Hanger({ className = "" }: { className?: string }) {
   );
 }
 
-function BackPlaceholder() {
+/** La percha queda por dentro de las prendas de arriba: solo asoma el gancho. */
+const INNER_HANGER = "[clip-path:inset(0_29%_34%_29%)]";
+const isBottom = (category: string) => category === "pantalones";
+
+/**
+ * Prenda sin fondo colgada de la percha. El recorte llega ajustado a los bordes
+ * de la prenda: las de arriba suben hasta tapar los hombros de la percha (queda
+ * a la vista solo el gancho) y los pantalones cuelgan de la barra de abajo.
+ */
+function HangingGarment({ src, alt, bottom, sizes }: { src: string; alt: string; bottom: boolean; sizes: string }) {
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#dad9cc] text-[#141414]/45">
-      <span className="font-bebas text-4xl tracking-[0.12em]">BACK</span>
-      <span className="text-[10px] font-medium uppercase tracking-[0.3em]">Foto próximamente</span>
-    </div>
+    <span className={`absolute inset-x-0 bottom-0 ${bottom ? "top-0" : "top-[-9%]"}`}>
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        draggable={false}
+        loader={cloudinaryLoader}
+        sizes={sizes}
+        className="rack-garment pointer-events-none object-contain object-top"
+      />
+    </span>
   );
 }
 
@@ -276,6 +293,8 @@ export default function PercheroInteractivo({ products }: { products: ProductPub
   const piece = pieces[index];
   const v = piece.variants[Math.min(variant, piece.variants.length - 1)];
   const inDetail = view === "detail";
+  // Al pasar a un color sin foto de espalda se vuelve siempre al frente.
+  const shownSide: Side = v.back ? side : "front";
 
   return (
     <section
@@ -352,16 +371,29 @@ export default function PercheroInteractivo({ products }: { products: ProductPub
                   }}
                   className="origin-top will-change-transform"
                 >
-                  <Hanger className="mx-auto block w-[58%] text-[#141414]" />
+                  <Hanger
+                    className={`mx-auto block w-[58%] text-[#141414] ${
+                      p.variants[0].hanger && !isBottom(p.category) ? INNER_HANGER : ""
+                    }`}
+                  />
                   <button
                     type="button"
                     onClick={() => openDetail(i)}
                     onFocus={() => centerOn(i)}
                     data-cursor="VER"
                     aria-label={`Ver ${p.name}`}
-                    className="rack-card group relative -mt-[3px] block aspect-[3/4] w-full overflow-hidden bg-[#dad9cc] outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-4 focus-visible:ring-offset-[#ecebe1]"
+                    className={`group relative -mt-[3px] block aspect-[3/4] w-full outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-4 focus-visible:ring-offset-[#ecebe1] ${
+                      p.variants[0].hanger ? "" : "rack-card overflow-hidden bg-[#dad9cc]"
+                    }`}
                   >
-                    {p.variants[0].front && (
+                    {p.variants[0].hanger ? (
+                      <HangingGarment
+                        src={p.variants[0].hanger}
+                        alt={p.name}
+                        bottom={isBottom(p.category)}
+                        sizes="(max-width: 768px) 60vw, 280px"
+                      />
+                    ) : p.variants[0].front && (
                       <Image
                         src={p.variants[0].front}
                         alt={p.name}
@@ -424,14 +456,30 @@ export default function PercheroInteractivo({ products }: { products: ProductPub
                 if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - st.y)) go(dx < 0 ? 1 : -1);
               }}
             >
-              <Hanger className="block w-[min(150px,36vw)] text-[#141414]" />
+              <Hanger
+                className={`block w-[min(150px,36vw)] text-[#141414] ${
+                  v.hanger && shownSide === "front" && !isBottom(piece.category) ? INNER_HANGER : ""
+                }`}
+              />
               <div className="-mt-[3px] aspect-[3/4] h-[var(--card-h)] [perspective:1600px]">
                 <div
                   className="relative h-full w-full transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] [transform-style:preserve-3d] motion-reduce:transition-none"
-                  style={{ transform: side === "back" ? "rotateY(180deg)" : "none" }}
+                  style={{ transform: shownSide === "back" ? "rotateY(180deg)" : "none" }}
                 >
-                  <div className="absolute inset-0 overflow-hidden bg-[#dad9cc] shadow-[0_40px_70px_-30px_rgba(15,31,20,0.5)] [backface-visibility:hidden]">
-                    {v.front && (
+                  <div
+                    className={`absolute inset-0 [backface-visibility:hidden] ${
+                      v.hanger ? "" : "overflow-hidden bg-[#dad9cc] shadow-[0_40px_70px_-30px_rgba(15,31,20,0.5)]"
+                    }`}
+                  >
+                    {v.hanger ? (
+                      <HangingGarment
+                        key={v.hanger}
+                        src={v.hanger}
+                        alt={`${piece.name} · ${v.name} · frente`}
+                        bottom={isBottom(piece.category)}
+                        sizes="(max-width: 768px) 80vw, 480px"
+                      />
+                    ) : v.front && (
                       <Image
                         key={v.front}
                         src={v.front}
@@ -445,7 +493,7 @@ export default function PercheroInteractivo({ products }: { products: ProductPub
                     )}
                   </div>
                   <div className="absolute inset-0 overflow-hidden bg-[#dad9cc] shadow-[0_40px_70px_-30px_rgba(15,31,20,0.5)] [backface-visibility:hidden] [transform:rotateY(180deg)]">
-                    {v.back ? (
+                    {v.back && (
                       <Image
                         key={v.back}
                         src={v.back}
@@ -456,8 +504,6 @@ export default function PercheroInteractivo({ products }: { products: ProductPub
                         sizes="(max-width: 768px) 70vw, 400px"
                         className="rack-fade object-cover"
                       />
-                    ) : (
-                      <BackPlaceholder />
                     )}
                   </div>
                 </div>
@@ -482,26 +528,28 @@ export default function PercheroInteractivo({ products }: { products: ProductPub
               )}
 
               <div className="mt-5 flex items-center gap-5">
-                <div role="group" aria-label="Vista de la prenda" className="relative flex border border-[#141414]/80 p-[3px]">
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-[3px] left-[3px] w-[calc(50%-3px)] bg-[#141414] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
-                    style={{ transform: side === "back" ? "translateX(100%)" : "none" }}
-                  />
-                  {(["front", "back"] as const).map((sd) => (
-                    <button
-                      key={sd}
-                      type="button"
-                      aria-pressed={side === sd}
-                      onClick={() => setSide(sd)}
-                      className={`relative z-10 w-20 py-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] transition-colors duration-300 ${
-                        side === sd ? "text-[#ecebe1]" : "text-[#141414]"
-                      }`}
-                    >
-                      {sd}
-                    </button>
-                  ))}
-                </div>
+                {v.back && (
+                  <div role="group" aria-label="Vista de la prenda" className="relative flex border border-[#141414]/80 p-[3px]">
+                    <span
+                      aria-hidden
+                      className="absolute inset-y-[3px] left-[3px] w-[calc(50%-3px)] bg-[#141414] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
+                      style={{ transform: shownSide === "back" ? "translateX(100%)" : "none" }}
+                    />
+                    {(["front", "back"] as const).map((sd) => (
+                      <button
+                        key={sd}
+                        type="button"
+                        aria-pressed={shownSide === sd}
+                        onClick={() => setSide(sd)}
+                        className={`relative z-10 w-20 py-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] transition-colors duration-300 ${
+                          shownSide === sd ? "text-[#ecebe1]" : "text-[#141414]"
+                        }`}
+                      >
+                        {sd}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <Link
                   href={`/producto/${piece.slug}`}
                   data-cursor="VER"

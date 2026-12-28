@@ -9,6 +9,8 @@ const colorVariantSchema = z.object({
   name:   z.string(),
   images: z.array(z.string()),
   stock:  stockSchema,
+  back:   z.string().nullable().optional(),
+  hanger: z.string().nullable().optional(),
 });
 
 const putSchema = z.object({
