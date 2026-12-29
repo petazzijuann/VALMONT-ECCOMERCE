@@ -4,9 +4,11 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma/client";
 import ProductPageClient from "@/components/public/ProductPageClient";
 import StickyCartBar from "@/components/public/StickyCartBar";
-import type { ProductPublic, StockMap } from "@/types";
-
-const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? "https://valmont.com.ar";
+import RelatedProducts from "@/components/public/RelatedProducts";
+import { getRelatedProducts } from "@/lib/catalog";
+import { productHasStock } from "@/lib/stock";
+import type { ProductPublic } from "@/types";
+import { SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
 
@@ -39,7 +41,7 @@ export async function generateMetadata({
     description,
     openGraph: {
       title, description, type: "website",
-      url:    `${BASE}/producto/${slug}`,
+      url:    `${SITE_URL}/producto/${slug}`,
       images: image ? [{ url: image, width: 1200, height: 1600, alt: product.name }] : [],
     },
     twitter: {
@@ -76,8 +78,8 @@ export default async function ProductoPage({
     updated_at:     raw.updated_at.toISOString(),
   } as ProductPublic;
 
-  const stock    = product.stock as StockMap;
-  const hasStock = Object.values(stock).some((q) => q > 0);
+  const hasStock = productHasStock(product);
+  const { outfit, similar } = await getRelatedProducts(product);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -93,7 +95,7 @@ export default async function ProductoPage({
       availability:  hasStock
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
-      url: `${BASE}/producto/${product.slug}`,
+      url: `${SITE_URL}/producto/${product.slug}`,
     },
   };
 
@@ -101,14 +103,14 @@ export default async function ProductoPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="mx-auto max-w-7xl px-4 pb-24 pt-5 sm:px-6 md:pt-8 lg:px-8">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-2 label-tag text-muted-foreground mb-8 text-xs overflow-x-auto whitespace-nowrap scrollbar-none pb-1 opacity-0 animate-[fadeSlideLeft_0.5s_ease-out_forwards]"
+          className="flex items-center gap-2 label-tag text-muted-foreground mb-5 text-xs overflow-x-auto whitespace-nowrap scrollbar-none pb-1"
         >
           <Link href="/" className="hover:text-foreground transition-colors shrink-0">HOME</Link>
           <span aria-hidden>/</span>
@@ -125,6 +127,14 @@ export default async function ProductoPage({
         </nav>
 
         <ProductPageClient product={product} />
+
+        <RelatedProducts title="Completá el look" href="/tienda" linkLabel="Ver toda la tienda" products={outfit} />
+        <RelatedProducts
+          title={`Más ${product.category}`}
+          href={`/tienda?categoria=${product.category}`}
+          linkLabel={`Ver ${product.category}`}
+          products={similar}
+        />
       </div>
 
       {/* Barra sticky mobile */}

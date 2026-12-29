@@ -1,15 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 import { safeCompareSecret } from "@/lib/security";
-import type { StockMap, ColorVariant } from "@/types";
-
-function hasStock(product: { stock: unknown; color_variants: unknown }): boolean {
-  const variants = product.color_variants as ColorVariant[] | null;
-  if (Array.isArray(variants) && variants.length > 0) {
-    return variants.some((v) => Object.values(v.stock).some((q) => q > 0));
-  }
-  return Object.values(product.stock as StockMap).some((q) => q > 0);
-}
+import { productHasStock } from "@/lib/stock";
 
 export async function GET(request: NextRequest) {
   const secret = request.headers.get("x-api-secret");
@@ -31,7 +23,7 @@ export async function GET(request: NextRequest) {
   });
 
   const inStock = products
-    .filter(hasStock)
+    .filter((p) => productHasStock(p))
     .filter((p) => p.images.length > 0)
     .map((p) => ({
       id:         p.id,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ShoppingBag, Menu, X, Search, ChevronDown } from "lucide-react";
 import { useCartStore } from "@/store/cart";
@@ -23,6 +23,8 @@ interface SearchResult {
   category: string;
 }
 
+const noop = () => () => {};
+
 export default function Navbar() {
   const { totalItems, toggleCart } = useCartStore();
   const [menuOpen,    setMenuOpen]    = useState(false);
@@ -31,11 +33,11 @@ export default function Navbar() {
   const [results,     setResults]     = useState<SearchResult[]>([]);
   const [loading,     setLoading]     = useState(false);
   const [dropOpen,    setDropOpen]    = useState(false);
-  const [mounted,     setMounted]     = useState(false);
   const count  = totalItems();
   const router = useRouter();
 
-  useEffect(() => setMounted(true), []);
+  // El carrito vive en el navegador: el servidor no sabe cuántas prendas hay.
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
 
   const inputRef           = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -224,10 +226,10 @@ export default function Navbar() {
             </button>
 
             {/* Carrito */}
-            <button onClick={toggleCart} className="relative p-3 -m-1 hover:text-white transition-colors" aria-label="Carrito">
+            <button onClick={toggleCart} className="relative p-3 -m-1 hover:text-white transition-colors" aria-label={mounted && count > 0 ? `Carrito, ${count} ${count === 1 ? "prenda" : "prendas"}` : "Carrito"}>
               <ShoppingBag size={22} />
               {mounted && count > 0 && (
-                <span className="absolute -top-1 -right-1 bg-brand-cream text-brand-green text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full">
+                <span className="absolute right-0.5 top-0.5 bg-brand-cream text-brand-green text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-full">
                   {count}
                 </span>
               )}
@@ -237,7 +239,8 @@ export default function Navbar() {
             <button
               onClick={() => setMenuOpen((v) => !v)}
               className="md:hidden p-3 -m-1 hover:text-white transition-colors"
-              aria-label="Menú"
+              aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={menuOpen}
             >
               {menuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>

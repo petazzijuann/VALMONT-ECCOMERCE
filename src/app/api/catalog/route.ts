@@ -3,7 +3,7 @@ import { queryCatalog, PAGE_SIZE } from "@/lib/catalog";
 
 /**
  * Página siguiente del catálogo para el scroll infinito de /tienda.
- * GET /api/catalog?categoria=&talle=&q=&offset=
+ * GET /api/catalog?categoria=&talle=&q=&orden=&offset=
  */
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
       category: sp.get("categoria") ?? undefined,
       size: sp.get("talle") ?? undefined,
       q: sp.get("q") ?? undefined,
+      sort: sp.get("orden") ?? undefined,
     },
     Number.isFinite(offset) ? offset : 0,
     PAGE_SIZE

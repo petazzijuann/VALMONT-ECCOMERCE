@@ -5,6 +5,7 @@ import { Pencil, Trash2, Plus, X } from "lucide-react";
 import useSWR from "swr";
 import type { CouponPublic } from "@/types";
 import { formatARS } from "@/lib/utils";
+import { arDay } from "@/lib/dates";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json() as Promise<CouponPublic[]>);
@@ -84,7 +85,7 @@ export default function CouponsTable() {
       stock:        String(c.stock),
       min_purchase: c.min_purchase !== null ? String(c.min_purchase) : "",
       is_active:    c.is_active,
-      expires_at:   c.expires_at ? c.expires_at.slice(0, 10) : "",
+      expires_at:   c.expires_at ? arDay(new Date(c.expires_at)) : "",
     });
     setFormError("");
     setSheetOpen(true);
@@ -97,7 +98,9 @@ export default function CouponsTable() {
   async function handleSave() {
     setFormError("");
     if (!form.code) { setFormError("El código es requerido"); return; }
-    if (!form.stock || parseInt(form.stock) < 1) { setFormError("El stock debe ser ≥ 1"); return; }
+    // Al editar se permite 0, para dejar un cupón agotado.
+    const minStock = editId ? 0 : 1;
+    if (!form.stock || !(parseInt(form.stock) >= minStock)) { setFormError(`El stock debe ser ≥ ${minStock}`); return; }
     if (form.type !== "free_shipping" && (!form.value || parseFloat(form.value) <= 0)) {
       setFormError("El valor debe ser positivo"); return;
     }

@@ -57,7 +57,7 @@ export default function StickyCartBar({ name, price }: Props) {
   return (
     <div
       ref={barRef}
-      className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-brand-green text-brand-cream border-t border-green-mid items-center justify-between px-4 py-3 gap-4 translate-y-full"
+      className="fixed bottom-0 left-0 right-0 z-30 md:hidden bg-brand-green text-brand-cream border-t border-green-mid items-center justify-between px-4 py-3 gap-4 translate-y-full"
       style={{ display: "none" }}
     >
       <div className="flex-1 min-w-0">

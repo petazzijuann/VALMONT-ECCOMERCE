@@ -12,11 +12,11 @@ interface ImageItem {
 }
 
 interface Props {
-  label: string;
   title: string;
   images: [ImageItem, ImageItem];
   description?: string;
   href?: string;
+  linkLabel?: string;
   /** Fondo verde oscuro en vez de claro. */
   dark?: boolean;
   /** Invierte la disposición (foto grande a la derecha). */
@@ -29,11 +29,11 @@ interface Props {
  * al pasar el mouse.
  */
 export default function SeccionEditorial({
-  label,
   title,
   images,
   description,
   href = "/tienda",
+  linkLabel = "Ver la tienda",
   dark = false,
   reverse = false,
 }: Props) {
@@ -46,7 +46,7 @@ export default function SeccionEditorial({
 
       gsap.fromTo(".ed-bigtitle", { xPercent: reverse ? -25 : 5 }, { xPercent: reverse ? 5 : -25, ease: "none", scrollTrigger: st });
       gsap.fromTo(".ed-img-a", { yPercent: 8 }, { yPercent: -8, ease: "none", scrollTrigger: st });
-      gsap.fromTo(".ed-img-b", { yPercent: 30 }, { yPercent: -30, ease: "none", scrollTrigger: st });
+      gsap.fromTo(".ed-img-b", { yPercent: 14 }, { yPercent: -14, ease: "none", scrollTrigger: st });
 
       gsap.from(".ed-reveal", {
         clipPath: "inset(0 0 100% 0)",
@@ -73,7 +73,7 @@ export default function SeccionEditorial({
   return (
     <section
       ref={ref}
-      className={`relative overflow-hidden py-24 md:py-36 ${dark ? "bg-green-dark" : "bg-background"}`}
+      className={`relative overflow-hidden py-20 md:py-28 ${dark ? "bg-green-dark" : "bg-background"}`}
     >
       {/* Título gigante que cruza la sección */}
       <p
@@ -83,19 +83,15 @@ export default function SeccionEditorial({
         {title} · {title}
       </p>
 
-      <div
-        className={`relative mx-auto grid max-w-7xl grid-cols-12 items-end gap-4 px-4 pt-[12vw] sm:px-6 lg:px-8 ${
-          reverse ? "[direction:rtl]" : ""
-        }`}
-      >
+      <div className="relative mx-auto grid max-w-7xl grid-cols-12 items-center gap-x-4 gap-y-10 px-4 pt-[14vw] sm:px-6 md:pt-[9vw] lg:px-8">
         {/* Foto grande */}
-        <div className="ed-img-a col-span-12 [direction:ltr] md:col-span-7">
+        <div className={`ed-img-a col-span-12 md:col-span-6 ${reverse ? "md:order-2 md:col-start-7" : ""}`}>
           <div className="ed-reveal" data-cursor="VER">
             <Link href={href} aria-label={`Ver colección ${title}`}>
               <WebGLImage
                 src={images[0].src}
                 alt={images[0].alt}
-                sizes="(max-width: 768px) 100vw, 60vw"
+                sizes="(max-width: 768px) 100vw, 50vw"
                 className="aspect-[4/5] w-full"
                 strength={0.9}
               />
@@ -103,37 +99,34 @@ export default function SeccionEditorial({
           </div>
         </div>
 
-        {/* Foto chica + texto */}
-        <div className="col-span-12 flex flex-col gap-8 [direction:ltr] md:col-span-5">
-          <div className="ed-img-b ed-reveal w-2/3 self-end md:w-4/5" data-cursor="VER">
-            <Link href={href} aria-label={`Ver colección ${title}`}>
-              <WebGLImage
-                src={images[1].src}
-                alt={images[1].alt}
-                sizes="(max-width: 768px) 70vw, 35vw"
-                className="aspect-[3/4] w-full"
-                strength={0.9}
-              />
-            </Link>
-          </div>
-
+        {/* Texto + foto chica */}
+        <div className={`col-span-12 flex flex-col gap-10 md:col-span-5 ${reverse ? "md:order-1 md:col-start-1" : "md:col-start-8"}`}>
           <div className="ed-copy">
-            <p className={`label-tag mb-3 text-[11px] tracking-[0.3em] ${dark ? "text-cream-dark" : "text-green-mid"}`}>
-              {label}
-            </p>
-            <h2 className={`font-bebas text-[clamp(48px,6vw,96px)] leading-[0.85] ${fg}`}>{title}</h2>
+            <h2 className={`font-bebas text-[clamp(56px,7vw,112px)] leading-[0.85] ${fg}`}>{title}</h2>
             {description && (
-              <p className={`mt-4 max-w-sm text-sm leading-relaxed ${dark ? "text-brand-cream/70" : "text-muted-foreground"}`}>
+              <p className={`mt-4 max-w-sm leading-relaxed ${dark ? "text-brand-cream/75" : "text-muted-foreground"}`}>
                 {description}
               </p>
             )}
             <Link
               href={href}
-              className={`label-tag mt-6 inline-flex items-center gap-2 border-b pb-1 transition-opacity hover:opacity-60 ${
+              className={`mt-6 inline-flex items-center gap-2 border-b pb-1 text-sm font-medium transition-opacity hover:opacity-60 ${
                 dark ? "border-brand-cream text-brand-cream" : "border-brand-green text-brand-green"
               }`}
             >
-              EXPLORAR LA COLECCIÓN →
+              {linkLabel} →
+            </Link>
+          </div>
+
+          <div className={`ed-img-b ed-reveal w-2/3 md:w-3/5 ${reverse ? "self-start" : "self-end md:self-start"}`} data-cursor="VER">
+            <Link href={href} aria-label={`Ver colección ${title}`}>
+              <WebGLImage
+                src={images[1].src}
+                alt={images[1].alt}
+                sizes="(max-width: 768px) 70vw, 25vw"
+                className="aspect-[3/4] w-full"
+                strength={0.9}
+              />
             </Link>
           </div>
         </div>

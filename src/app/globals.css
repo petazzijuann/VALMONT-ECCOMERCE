@@ -183,11 +183,19 @@
   .card-reveal { animation: none; }
 }
 
+/* Franja superior en el celular */
+@keyframes announcement { to { transform: translateX(-50%); } }
+.vm-announcement { animation: announcement 16s linear infinite; }
+
 /* ── FX VALMONT (rediseño) ─────────────────────────────────── */
 
 /* Cursor propio (solo con mouse) */
 html.has-custom-cursor,
 html.has-custom-cursor * { cursor: none !important; }
+/* Los <dialog> van por encima del cursor propio: ahí se usa el normal. */
+html.has-custom-cursor dialog,
+html.has-custom-cursor dialog * { cursor: auto !important; }
+html.has-custom-cursor dialog button { cursor: pointer !important; }
 .vm-cursor {
   width: 14px; height: 14px; margin: -7px 0 0 -7px;
   border-radius: 9999px;
@@ -233,11 +241,12 @@ html.has-custom-cursor * { cursor: none !important; }
 .text-outline-green { color: transparent; -webkit-text-stroke: 1.5px var(--brand-green); }
 
 /* Máscara para revelar líneas de texto desde abajo */
-.line-mask { display: block; overflow: hidden; padding-bottom: .04em; }
+/* El margen de arriba deja lugar para las tildes de las mayúsculas. */
+.line-mask { display: block; overflow: hidden; padding: .16em 0 .04em; margin-top: -.16em; }
 .line-mask > span { display: inline-block; will-change: transform; }
 
 @media (prefers-reduced-motion: reduce) {
-  .vm-grain, .kenburns { animation: none; }
+  .vm-grain, .kenburns, .vm-announcement { animation: none; }
 }
 
 /* ── Perchero interactivo ─────────────────────────────────── */

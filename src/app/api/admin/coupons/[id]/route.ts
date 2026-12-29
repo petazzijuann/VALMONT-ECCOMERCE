@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma/client";
+import { endOfArDay } from "@/lib/dates";
 
 const couponSchema = z.object({
   code:         z.string().min(1).regex(/^[A-Z0-9]+$/),
   type:         z.enum(["percent", "fixed", "free_shipping"]),
   value:        z.number().positive().optional().nullable(),
-  stock:        z.number().int().min(1),
+  stock:        z.number().int().min(0),
   min_purchase: z.number().positive().optional().nullable(),
   is_active:    z.boolean(),
   expires_at:   z.string().optional().nullable(),
@@ -41,7 +42,7 @@ export async function PATCH(
       stock:        d.stock,
       min_purchase: d.min_purchase ?? null,
       is_active:    d.is_active,
-      expires_at:   d.expires_at ? new Date(d.expires_at) : null,
+      expires_at:   d.expires_at ? endOfArDay(d.expires_at) : null,
     },
   });
 

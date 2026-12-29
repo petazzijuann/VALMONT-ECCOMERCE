@@ -22,7 +22,7 @@ function FloatingField({
   value: string; onChange: (v: string) => void; error?: string;
 }) {
   const base =
-    "peer w-full bg-transparent border-b border-border pt-5 pb-2 text-sm focus:outline-none focus:border-brand-green transition-colors placeholder-transparent";
+    "peer w-full bg-transparent border-b border-border pt-5 pb-2 text-base sm:text-sm focus:outline-none focus:border-brand-green transition-colors placeholder-transparent";
   const labelCls =
     "absolute left-0 top-5 text-sm text-muted-foreground transition-all duration-200 " +
     "peer-focus:top-0 peer-focus:text-xs peer-focus:text-brand-green " +
@@ -87,17 +87,17 @@ export default function ContactForm() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
-    });
+    }).catch(() => null);
 
-    if (res.ok) {
+    if (res?.ok) {
       setStatus("success");
       setTimeout(() => {
         setForm({ nombre: "", email: "", asunto: "", mensaje: "" });
         setStatus("idle");
-      }, 3000);
+      }, 6000);
     } else {
-      const data = await res.json() as { error?: string };
-      setServerError(data.error ?? "Error al enviar. Intentá de nuevo.");
+      const data = await res?.json().catch(() => null) as { error?: string } | null | undefined;
+      setServerError(data?.error ?? "No pudimos enviar el mensaje. Intentá de nuevo.");
       setStatus("error");
     }
   }

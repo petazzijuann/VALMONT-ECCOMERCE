@@ -66,14 +66,10 @@ function toForm(p: ProductAdmin): FormState {
 }
 
 export default function EditProductSheet({ product, open, onOpenChange, onSaved }: Props) {
-  const [form, setForm]     = useState<FormState | null>(null);
+  // Quien lo usa le cambia la `key` en cada apertura: siempre arranca de cero.
+  const [form, setForm]     = useState<FormState | null>(() => (product ? toForm(product) : null));
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState<string | null>(null);
-
-  useEffect(() => {
-    if (product) setForm(toForm(product));
-    setError(null);
-  }, [product]);
 
   useEffect(() => {
     if (!open) return;

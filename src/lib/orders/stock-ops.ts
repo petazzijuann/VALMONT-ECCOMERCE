@@ -1,0 +1,47 @@
+import type { ColorVariant, StockMap } from "@/types";
+import { isMultiColor } from "@/lib/stock";
+
+/**
+ * Cuentas de stock puras (sin base de datos). Misma regla que `lib/stock.ts`:
+ *  - multicolor: manda el stock del color; `stock` general copia al primer color.
+ *  - color único: manda `stock`; la variante "Único" guarda una copia.
+ */
+
+export interface StockState {
+  stock: StockMap;
+  color_variants: ColorVariant[];
+}
+
+/** Índice del color pedido, o -1. Con un solo color cargado, el nombre es opcional. */
+function colorIndex(variants: ColorVariant[], color: string | null | undefined): number {
+  if (color) return variants.findIndex((v) => v.name === color);
+  return variants.length === 1 ? 0 : -1;
+}
+
+/** Unidades disponibles de ese talle/color. null = ese color no existe. */
+export function availableUnits(p: StockState, size: string, color?: string | null): number | null {
+  if (isMultiColor(p.color_variants)) {
+    const i = colorIndex(p.color_variants, color);
+    if (i === -1) return null;
+    return Number(p.color_variants[i].stock?.[size] ?? 0);
+  }
+  return Number(p.stock?.[size] ?? 0);
+}
+
+/** Suma (delta > 0) o resta (delta < 0) unidades. Nunca baja de 0. */
+export function applyDelta(p: StockState, size: string, color: string | null | undefined, delta: number): StockState {
+  const move = (map: StockMap): StockMap => ({ ...map, [size]: Math.max(0, Number(map?.[size] ?? 0) + delta) });
+
+  if (isMultiColor(p.color_variants)) {
+    const i = colorIndex(p.color_variants, color);
+    if (i === -1) return p;
+    const color_variants = p.color_variants.map((v, k) => (k === i ? { ...v, stock: move(v.stock) } : v));
+    return { stock: i === 0 ? color_variants[0].stock : p.stock, color_variants };
+  }
+
+  const stock = move(p.stock);
+  return {
+    stock,
+    color_variants: (p.color_variants ?? []).map((v) => (v.name === "Único" ? { ...v, stock: { ...stock } } : v)),
+  };
+}

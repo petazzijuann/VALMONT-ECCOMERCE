@@ -1,14 +1,13 @@
 import type { MetadataRoute } from "next";
-
-const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? "https://valmont.com.ar";
+import { SITE_URL } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
       allow:     "/",
-      disallow:  ["/admin/", "/api/", "/login"],
+      disallow:  ["/admin/", "/api/", "/login", "/pedido/", "/checkout", "/carrito"],
     },
-    sitemap: `${BASE}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

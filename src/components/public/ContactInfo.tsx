@@ -3,24 +3,20 @@
 import { useRef } from "react";
 import { Mail, AtSign, MessageCircle } from "lucide-react";
 import { useGSAP } from "@gsap/react";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { gsap } from "@/lib/gsap";
+import { INSTAGRAM, INSTAGRAM_URL } from "@/lib/site";
 
-const email     = process.env.NEXT_PUBLIC_CONTACT_EMAIL     ?? "hola@valmont.com.ar";
-const instagram = process.env.NEXT_PUBLIC_CONTACT_INSTAGRAM ?? "valmont.jarg";
+// Se muestran solo si están configurados (variables en Vercel).
+const email     = process.env.NEXT_PUBLIC_CONTACT_EMAIL     ?? "";
 const whatsapp  = process.env.NEXT_PUBLIC_CONTACT_WHATSAPP  ?? "";
 
 const ITEMS = [
-  {
-    icon: Mail,
-    label: "Email",
-    value: email,
-    href: `mailto:${email}`,
-  },
+  ...(email ? [{ icon: Mail, label: "Email", value: email, href: `mailto:${email}` }] : []),
   {
     icon: AtSign,
     label: "Instagram",
-    value: `@${instagram}`,
-    href: `https://instagram.com/${instagram}`,
+    value: `@${INSTAGRAM}`,
+    href: INSTAGRAM_URL,
   },
   ...(whatsapp
     ? [{
@@ -50,8 +46,6 @@ export default function ContactInfo() {
           start: "top 80%",
         },
       });
-
-      return () => ScrollTrigger.getAll().forEach((t) => t.kill());
     },
     { scope: containerRef }
   );
@@ -59,8 +53,7 @@ export default function ContactInfo() {
   return (
     <div ref={containerRef} className="flex flex-col gap-6">
       <div>
-        <p className="label-tag text-muted-foreground text-[10px] mb-2 tracking-widest">ENCONTRANOS</p>
-        <h2 className="font-bebas text-4xl">ESTAMOS PARA AYUDARTE</h2>
+        <h2 className="font-bebas text-4xl leading-none">También estamos acá</h2>
       </div>
 
       <div className="flex flex-col gap-5 mt-2">

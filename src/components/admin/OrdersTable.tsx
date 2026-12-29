@@ -26,6 +26,7 @@ interface AdminOrder {
   andreani_tracking_id:  string | null;
   coupon_code:           string | null;
   discount_amount:       number | null;
+  payment_proof_url:     string | null;
 }
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json() as Promise<AdminOrder[]>);
@@ -39,6 +40,15 @@ const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
 };
 
 const DELETABLE = ["pending_payment", "cancelled"];
+
+type OrderAction = "confirm" | "reject" | "ship" | "deliver";
+
+const ACTION_DONE: Record<OrderAction, string> = {
+  confirm: "Pago confirmado",
+  reject:  "Pedido rechazado: el stock volvió a la tienda",
+  ship:    "Pedido marcado como enviado",
+  deliver: "Pedido marcado como entregado",
+};
 
 export default function OrdersTable() {
   const { data: orders, isLoading, mutate } = useSWR<AdminOrder[]>("/api/admin/orders", fetcher);
@@ -54,15 +64,25 @@ export default function OrdersTable() {
     setTimeout(() => setToast(null), 3000);
   }
 
-  async function handleAction(id: string, action: "confirm" | "reject") {
+  async function handleAction(id: string, action: OrderAction) {
     setActing(id + action);
-    await fetch(`/api/admin/orders/${id}`, {
-      method:  "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ action }),
-    });
-    await mutate();
-    setActing(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${id}`, {
+        method:  "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ action }),
+      });
+      if (res.ok) showToast(ACTION_DONE[action], "ok");
+      else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error ?? "No se pudo actualizar el pedido", "err");
+      }
+      await mutate();
+    } catch {
+      showToast("Sin conexión. Intentá de nuevo.", "err");
+    } finally {
+      setActing(null);
+    }
   }
 
   function openDelete(order: AdminOrder) {
@@ -224,6 +244,38 @@ export default function OrdersTable() {
                     ) : (
                       <span className="text-muted-foreground/60">Sin tracking aún</span>
                     )}
+                  </div>
+                )}
+
+                {order.payment_proof_url && (
+                  <a
+                    href={order.payment_proof_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="label-tag self-start text-[11px] text-brand-green underline"
+                  >
+                    VER COMPROBANTE
+                  </a>
+                )}
+
+                {(order.status === "payment_confirmed" || order.status === "shipped") && (
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {order.status === "payment_confirmed" && order.shipping_method !== "retiro_local" && (
+                      <button
+                        onClick={() => handleAction(order.id, "ship")}
+                        disabled={!!acting}
+                        className="label-tag text-[11px] px-5 py-2 bg-brand-green text-brand-cream hover:bg-green-mid transition-colors disabled:opacity-40"
+                      >
+                        {acting === order.id + "ship" ? "..." : "MARCAR ENVIADO"}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleAction(order.id, "deliver")}
+                      disabled={!!acting}
+                      className="label-tag text-[11px] px-5 py-2 border border-brand-green text-brand-green hover:bg-brand-green/10 transition-colors disabled:opacity-40"
+                    >
+                      {acting === order.id + "deliver" ? "..." : "MARCAR ENTREGADO"}
+                    </button>
                   </div>
                 )}
 

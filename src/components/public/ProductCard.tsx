@@ -6,7 +6,7 @@ import { formatARS } from "@/lib/utils";
 import type { ProductPublic } from "@/types";
 
 import { cloudinaryLoader } from "@/lib/cloudinary/loader";
-import { colorHasStock, getPurchasableColors, productSizesInStock } from "@/lib/stock";
+import { colorHasStock, getPurchasableColors, productSizesInStock, productUnits } from "@/lib/stock";
 
 // Se calcula una vez al cargar el módulo (no en cada render).
 const NEW_SINCE = Date.now() - 21 * 24 * 60 * 60 * 1000;
@@ -28,6 +28,8 @@ export default function ProductCard({
   const img2 = images[1];
   const sizes = productSizesInStock(product);
   // "NUEVO" para productos cargados en los últimos 21 días.
+  const colorCount = colors.filter(colorHasStock).length;
+  const lastUnit = productUnits(product) === 1;
   const isNew = new Date(product.created_at).getTime() > NEW_SINCE;
 
   return (
@@ -41,7 +43,8 @@ export default function ProductCard({
               alt={product.name}
               fill
               loader={cloudinaryLoader}
-              priority={priority}
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : undefined}
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               className="object-cover transition-transform duration-[1.2s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.06]"
             />
@@ -80,7 +83,7 @@ export default function ProductCard({
                 key={s}
                 className="label-tag min-w-8 bg-brand-cream/95 px-2 py-1 text-center text-[10px] text-brand-green backdrop-blur"
               >
-                {s}
+                {s === "UNICO" ? "Único" : s}
               </span>
             ))}
           </div>
@@ -88,15 +91,19 @@ export default function ProductCard({
       </div>
 
       {/* Info */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-x-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="label-tag mb-1 text-[10px] text-muted-foreground">{product.category}</p>
           <h3 className="relative inline-block font-bebas text-xl leading-tight md:text-2xl">
             {product.name}
             <span className="absolute -bottom-0.5 left-0 h-px w-full origin-left scale-x-0 bg-current transition-transform duration-500 group-hover:scale-x-100" />
           </h3>
+          {(lastUnit || colorCount > 1) && (
+            <p className={`mt-1 text-xs ${lastUnit ? "text-brand-green" : "text-muted-foreground"}`}>
+              {lastUnit ? "Última unidad" : `${colorCount} colores`}
+            </p>
+          )}
         </div>
-        <p className="price-text shrink-0 pt-4 text-base md:text-lg">{formatARS(product.price_sale)}</p>
+        <p className="price-text shrink-0 text-sm leading-6 md:text-lg md:leading-7">{formatARS(product.price_sale)}</p>
       </div>
     </Link>
   );

@@ -2,16 +2,10 @@ import type { Metadata } from "next";
 import TiendaHeader from "@/components/public/TiendaHeader";
 import FiltrosBarra from "@/components/public/FiltrosBarra";
 import TiendaProductGrid from "@/components/public/TiendaProductGrid";
-import { queryCatalog } from "@/lib/catalog";
+import { getFilterOptions, queryCatalog } from "@/lib/catalog";
+import { categoryLabel, type ShopFilters } from "@/lib/site";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  remeras:    "Remeras",
-  pantalones: "Pantalones",
-  buzos:      "Buzos",
-  accesorios: "Accesorios",
-};
-
-type SearchParams = Promise<{ categoria?: string; talle?: string; q?: string }>;
+type SearchParams = Promise<ShopFilters>;
 
 export async function generateMetadata({
   searchParams,
@@ -19,12 +13,13 @@ export async function generateMetadata({
   searchParams: SearchParams;
 }): Promise<Metadata> {
   const { categoria } = await searchParams;
-  const catLabel = categoria ? CATEGORY_LABELS[categoria] : null;
+  const catLabel = categoryLabel(categoria);
   return {
     title: catLabel ?? "Tienda",
+    alternates: { canonical: catLabel ? `/tienda?categoria=${categoria}` : "/tienda" },
     description: catLabel
       ? `Comprá ${catLabel.toLowerCase()} VALMONT. Indumentaria urbano-elegante argentina.`
-      : "Explorá la colección completa VALMONT. Remeras, pantalones, buzos, accesorios y calzado.",
+      : "Explorá la colección completa VALMONT. Remeras, pantalones, buzos y accesorios.",
   };
 }
 
@@ -33,22 +28,26 @@ export default async function TiendaPage({
 }: {
   searchParams: SearchParams;
 }) {
-  const { categoria, talle, q } = await searchParams;
+  const filters = await searchParams;
+  const { categoria, talle, q, orden } = filters;
   // Solo la primera página se renderiza en el servidor; el resto llega con
   // scroll infinito desde /api/catalog.
-  const page = await queryCatalog({ category: categoria, size: talle, q });
-  const filtersKey = `${categoria ?? ""}|${talle ?? ""}|${q ?? ""}`;
+  const [page, options] = await Promise.all([
+    queryCatalog({ category: categoria, size: talle, q, sort: orden }),
+    getFilterOptions(q),
+  ]);
+  const filtersKey = [categoria, talle, q, orden].join("|");
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16">
-      <FiltrosBarra categoria={categoria} talle={talle} q={q} />
-      <div className="pt-8">
-        <TiendaHeader count={page.total} query={q} />
+    <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 md:pt-12 lg:px-8">
+      <TiendaHeader title={categoryLabel(categoria) ?? "Toda la tienda"} count={page.total} filters={{ categoria, talle, q, orden }} />
+      <FiltrosBarra filters={{ categoria, talle, q, orden }} options={options} />
+      <div className="pt-6">
         <TiendaProductGrid
           key={filtersKey}
           initialProducts={page.items}
           initialNextOffset={page.nextOffset}
-          filters={{ categoria, talle, q }}
+          filters={{ categoria, talle, q, orden }}
         />
       </div>
     </div>

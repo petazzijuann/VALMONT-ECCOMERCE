@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma/client";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
-  email: z.string().email("Email inválido"),
+  email: z.string().trim().toLowerCase().email("Email inválido").max(200),
 });
 
 export async function POST(request: NextRequest) {
+  if (!rateLimit(`subscribe:${clientIp(request)}`, 5, 10 * 60_000)) {
+    return NextResponse.json({ error: "Demasiados intentos. Esperá unos minutos." }, { status: 429 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {

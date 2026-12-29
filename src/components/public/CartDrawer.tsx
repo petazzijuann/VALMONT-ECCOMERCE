@@ -1,127 +1,109 @@
 "use client";
 
-import { useEffect } from "react";
-import { X, Trash2, ShoppingBag } from "lucide-react";
-import Link from "next/link";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { ShoppingBag, Trash2, X } from "lucide-react";
 import { useCartStore } from "@/store/cart";
+import { cloudinaryLoader } from "@/lib/cloudinary/loader";
 import { formatARS } from "@/lib/utils";
+import QuantityStepper from "@/components/checkout/QuantityStepper";
+import { colorLabel } from "@/components/checkout/OrderSummary";
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateQuantity, totalPrice } =
-    useCartStore();
+  const { items, isOpen, closeCart, removeItem, updateQuantity } = useCartStore();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Se calculan de `items` y no con los métodos del store: esos leen el carrito
+  // guardado antes de tiempo y la primera pintada no coincide con la del servidor.
+  const units = items.reduce((n, i) => n + i.quantity, 0);
+  const subtotal = items.reduce((n, i) => n + i.price * i.quantity, 0);
 
   useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [isOpen]);
+    if (!isOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeCart(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+      previous?.focus?.({ preventScroll: true });
+    };
+  }, [isOpen, closeCart]);
 
   return (
     <>
-      {/* Overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40"
-          onClick={closeCart}
-        />
-      )}
-
-      {/* Drawer */}
       <div
-        className={`fixed top-0 right-0 h-full w-full sm:max-w-sm bg-white z-50 flex flex-col shadow-2xl transition-transform duration-300 ${
-          isOpen ? "translate-x-0" : "translate-x-full pointer-events-none"
+        aria-hidden
+        onClick={closeCart}
+        className={`fixed inset-0 z-50 bg-black/50 transition-opacity duration-300 ${isOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Carrito"
+        inert={!isOpen}
+        className={`fixed right-0 top-0 z-50 flex h-dvh w-full flex-col bg-white transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] sm:max-w-md ${
+          isOpen ? "translate-x-0 shadow-2xl" : "translate-x-full"
         }`}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-border">
-          <p className="font-bebas text-2xl tracking-widest">
-            CARRITO
-            {items.length > 0 && (
-              <span className="font-inter text-sm font-normal text-muted-foreground ml-2">
-                ({items.length} {items.length === 1 ? "producto" : "productos"})
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+          <p className="font-bebas text-2xl">
+            Tu carrito
+            {units > 0 && (
+              <span className="ml-2 font-inter text-sm text-muted-foreground">
+                {units} {units === 1 ? "prenda" : "prendas"}
               </span>
             )}
           </p>
-          <button
-            onClick={closeCart}
-            className="p-1 hover:opacity-60 transition-opacity"
-            aria-label="Cerrar carrito"
-          >
+          <button ref={closeRef} type="button" onClick={closeCart} aria-label="Cerrar carrito" className="-mr-2 p-2 transition-opacity hover:opacity-60">
             <X size={22} />
           </button>
         </div>
 
-        {/* Items */}
-        <div className="flex-1 overflow-y-auto px-6 py-4">
+        <div data-lenis-prevent className="flex-1 overflow-y-auto overscroll-contain px-6 py-5">
           {items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full gap-4 text-muted-foreground">
-              <ShoppingBag size={48} strokeWidth={1} />
-              <p className="label-tag">TU CARRITO ESTÁ VACÍO</p>
+            <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
+              <ShoppingBag size={40} strokeWidth={1} className="text-brand-green" />
+              <p className="text-muted-foreground">Todavía no agregaste nada.</p>
+              <Link href="/tienda" onClick={closeCart} className="bg-brand-green px-8 py-3 text-sm font-bold tracking-widest text-brand-cream transition-colors hover:bg-green-mid">
+                IR A LA TIENDA
+              </Link>
             </div>
           ) : (
             <ul className="flex flex-col gap-6">
               {items.map((item) => (
                 <li key={`${item.product_id}-${item.size}-${item.color ?? ""}`} className="flex gap-4">
-                  {/* Imagen */}
-                  <div className="w-20 h-24 bg-muted shrink-0 relative overflow-hidden">
-                    {item.image ? (
-                      <Image
-                        src={item.image}
-                        alt={item.name}
-                        fill
-                        className="object-cover"
-                        sizes="80px"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-muted" />
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="flex-1 flex flex-col justify-between">
-                    <div>
-                      <p className="font-medium text-sm leading-tight">{item.name}</p>
-                      <p className="label-tag text-muted-foreground mt-1">
-                        Talle {item.size}{item.color && item.color !== "Único" ? ` · ${item.color.toUpperCase()}` : ""}
-                      </p>
+                  <Link href={`/producto/${item.slug}`} onClick={closeCart} className="relative h-28 w-[84px] shrink-0 overflow-hidden bg-muted">
+                    {item.image && <Image src={item.image} alt={item.name} fill loader={cloudinaryLoader} sizes="84px" className="object-cover" />}
+                  </Link>
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium leading-tight">{item.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Talle {item.size}{colorLabel(item.color)}</p>
+                        {item.max === 1 && <p className="mt-1 text-xs text-brand-green">Última unidad</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeItem(item.product_id, item.size, item.color)}
+                        aria-label={`Sacar ${item.name} del carrito`}
+                        className="-mr-2 -mt-2 p-2 text-muted-foreground transition-colors hover:text-valmont-error"
+                      >
+                        <Trash2 size={16} strokeWidth={1.5} />
+                      </button>
                     </div>
-
                     <div className="flex items-center justify-between">
-                      {/* Cantidad */}
-                      <div className="flex items-center border border-border">
-                        <button
-                          onClick={() =>
-                            updateQuantity(item.product_id, item.size, item.color, item.quantity - 1)
-                          }
-                          className="px-3 py-1 text-sm hover:bg-muted transition-colors"
-                        >
-                          −
-                        </button>
-                        <span className="px-3 py-1 text-sm border-x border-border">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() =>
-                            updateQuantity(item.product_id, item.size, item.color, item.quantity + 1)
-                          }
-                          className="px-3 py-1 text-sm hover:bg-muted transition-colors"
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <p className="price-text text-base">
-                          {formatARS(item.price * item.quantity)}
-                        </p>
-                        <button
-                          onClick={() => removeItem(item.product_id, item.size, item.color)}
-                          className="text-muted-foreground hover:text-valmont-error transition-colors"
-                          aria-label="Eliminar"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+                      <QuantityStepper
+                        size="sm"
+                        value={item.quantity}
+                        max={item.max}
+                        label={`Cantidad de ${item.name}`}
+                        onChange={(q) => updateQuantity(item.product_id, item.size, item.color, q)}
+                      />
+                      <p className="price-text text-base">{formatARS(item.price * item.quantity)}</p>
                     </div>
                   </div>
                 </li>
@@ -130,19 +112,18 @@ export default function CartDrawer() {
           )}
         </div>
 
-        {/* Footer */}
         {items.length > 0 && (
-          <div className="px-6 py-6 border-t border-border">
-            <div className="flex items-center justify-between mb-4">
-              <p className="label-tag">TOTAL</p>
-              <p className="price-text text-xl">{formatARS(totalPrice())}</p>
+          <div className="border-t border-border px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5">
+            <div className="flex items-baseline justify-between">
+              <p className="label-tag">Subtotal</p>
+              <p className="price-text text-xl">{formatARS(subtotal)}</p>
             </div>
-            <Link
-              href="/carrito"
-              onClick={closeCart}
-              className="block w-full bg-brand-green text-brand-cream text-center py-4 font-bold tracking-widest text-sm hover:bg-green-mid transition-colors"
-            >
-              VER CARRITO Y PAGAR
+            <p className="mb-4 mt-1 text-xs text-muted-foreground">El envío lo elegís en el próximo paso. Retirar en Rosario es gratis.</p>
+            <Link href="/checkout" onClick={closeCart} className="block w-full bg-brand-green py-4 text-center text-sm font-bold tracking-widest text-brand-cream transition-colors hover:bg-green-mid">
+              FINALIZAR COMPRA
+            </Link>
+            <Link href="/carrito" onClick={closeCart} className="mt-2 block w-full py-3 text-center text-sm underline-offset-4 hover:underline">
+              Ver carrito
             </Link>
           </div>
         )}

@@ -161,6 +161,7 @@ export interface CouponValidated {
   type: "percent" | "fixed" | "free_shipping";
   value: number | null;
   discount_amount: number;
+  min_purchase?: number | null;
 }
 
 export interface TransferInfo {
@@ -178,11 +179,27 @@ export interface CreateOrderResponse {
   transfer_info?: TransferInfo;
 }
 
+/** Error de POST /api/orders, con un mensaje listo para mostrar. */
+export interface OrderErrorBody {
+  error:
+    | "invalid_request" | "rate_limit" | "shipping" | "address"
+    | "unavailable" | "stock" | "coupon" | "total_changed" | "server";
+  message: string;
+  product_id?: string;
+  size?: string;
+  color?: string | null;
+  available?: number;
+  /** Precios actuales por producto (error "total_changed"). */
+  prices?: Record<string, number>;
+}
+
 export interface ShippingOption {
   type:       string;
   label:      string;
   days_label: string;
   cost:       number;
+  /** Código postal cotizado (envío nacional). */
+  cp?:        string;
 }
 
 export interface CartItem {
@@ -194,4 +211,6 @@ export interface CartItem {
   color: string | null;
   price: number;
   quantity: number;
+  /** Unidades que había al agregarlo: tope para el botón "+". */
+  max?: number;
 }

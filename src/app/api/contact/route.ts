@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma/client";
+import { notifyAdmin } from "@/lib/telegram/notify";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 const schema = z.object({
   nombre:  z.string().min(2, "Nombre demasiado corto"),
@@ -18,6 +20,13 @@ export async function POST(request: NextRequest) {
   }
 
   const { nombre, email, asunto, mensaje } = parsed.data;
+
+  if (!rateLimit(`contact:${clientIp(request)}`, 5, 60 * 60_000)) {
+    return NextResponse.json(
+      { error: "Demasiados mensajes. Intentá de nuevo en una hora." },
+      { status: 429 }
+    );
+  }
 
   // Rate limit: max 3 mensajes por email en la última hora
   const recentCount = await prisma.contactMessage.count({
@@ -37,26 +46,15 @@ export async function POST(request: NextRequest) {
     data: { nombre, email, asunto, mensaje },
   });
 
-  // Notificación Telegram (no bloqueante)
-  const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
-  const token  = process.env.TELEGRAM_BOT_TOKEN;
-  if (chatId && token) {
-    // Sin parse_mode: el contenido viene del usuario y un Markdown inválido
-    // (un solo "*", "_", etc.) haría fallar sendMessage y se perdería la
-    // notificación. Texto plano garantiza la entrega.
-    const text =
-      `📩 Nuevo mensaje de contacto\n\n` +
-      `Nombre: ${nombre}\n` +
-      `Email: ${email}\n` +
-      (asunto ? `Asunto: ${asunto}\n` : "") +
-      `Mensaje:\n${mensaje}`;
-
-    fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
-    }).catch(() => {});
-  }
+  // Después de responder: sin `after`, la función serverless podía cortarse
+  // antes de mandar el aviso.
+  after(() => notifyAdmin(
+    `📩 Nuevo mensaje de contacto\n\n` +
+    `Nombre: ${nombre}\n` +
+    `Email: ${email}\n` +
+    (asunto ? `Asunto: ${asunto}\n` : "") +
+    `Mensaje:\n${mensaje}`
+  ));
 
   return NextResponse.json({ ok: true });
 }

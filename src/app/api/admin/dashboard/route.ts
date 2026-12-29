@@ -1,25 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
+import { arDay, arMidnight, periodStartDay } from "@/lib/dates";
+import { isMultiColor, productUnits } from "@/lib/stock";
 import type { DashboardMetrics, StockMap, ColorVariant } from "@/types";
-
-function totalUnits(product: { stock: unknown; color_variants: unknown }): number {
-  const variants = product.color_variants as ColorVariant[] | null;
-  if (Array.isArray(variants) && variants.length > 0) {
-    return variants.reduce((sum, v) => sum + Object.values(v.stock).reduce((a, q) => a + q, 0), 0);
-  }
-  return Object.values(product.stock as StockMap).reduce((a, q) => a + q, 0);
-}
-
-function startOf(unit: "today" | "week" | "month"): Date {
-  const now = new Date();
-  if (unit === "today") return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (unit === "week") {
-    const dow = now.getDay();
-    const diff = dow === 0 ? -6 : 1 - dow;
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
-  }
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-}
 
 export async function GET(request: NextRequest) {
   const rawPeriod = request.nextUrl.searchParams.get("period") ?? "month";
@@ -27,10 +10,8 @@ export async function GET(request: NextRequest) {
     ? rawPeriod
     : "month") as DashboardMetrics["period"];
 
-  const since =
-    period === "all"
-      ? undefined
-      : startOf(period === "today" ? "today" : period === "week" ? "week" : "month");
+  const sinceDay = period === "all" ? undefined : periodStartDay(period);
+  const since    = sinceDay ? arMidnight(sinceDay) : undefined;
 
   const [sales, products, expenses] = await Promise.all([
     prisma.sale.findMany({
@@ -41,7 +22,8 @@ export async function GET(request: NextRequest) {
       select: { name: true, stock: true, color_variants: true, price_sale: true, price_cost: true },
     }),
     prisma.expense.findMany({
-      where: since ? { date: { gte: since } } : {},
+      // La fecha del gasto se guarda como día (medianoche UTC), no como instante.
+      where: sinceDay ? { date: { gte: new Date(`${sinceDay}T00:00:00Z`) } } : {},
     }),
   ]);
 
@@ -76,7 +58,7 @@ export async function GET(request: NextRequest) {
   const low_stock = products
     .filter((p) => {
       const variants = p.color_variants as ColorVariant[] | null;
-      if (Array.isArray(variants) && variants.length > 0) {
+      if (variants && isMultiColor(variants)) {
         return variants.some((v) => Object.values(v.stock).some((q) => q <= 3));
       }
       return Object.values(p.stock as StockMap).some((q) => q <= 3);
@@ -84,17 +66,17 @@ export async function GET(request: NextRequest) {
     .map((p) => ({
       name:        p.name,
       stock:       p.stock as StockMap,
-      total_units: totalUnits(p),
+      total_units: productUnits(p),
     }));
 
   // Stock values
-  const stock_value_cost = products.reduce((acc, p) => acc + totalUnits(p) * Number(p.price_cost), 0);
-  const stock_value_sale = products.reduce((acc, p) => acc + totalUnits(p) * Number(p.price_sale), 0);
+  const stock_value_cost = products.reduce((acc, p) => acc + productUnits(p) * Number(p.price_cost), 0);
+  const stock_value_sale = products.reduce((acc, p) => acc + productUnits(p) * Number(p.price_sale), 0);
 
   // Sales by day
   const dayMap: Record<string, { revenue: number; profit: number }> = {};
   for (const s of sales) {
-    const key = s.created_at.toISOString().slice(0, 10);
+    const key = arDay(s.created_at);
     if (!dayMap[key]) dayMap[key] = { revenue: 0, profit: 0 };
     const r = Number(s.sale_price) * s.quantity;
     const c = Number(s.cost_price) * s.quantity;

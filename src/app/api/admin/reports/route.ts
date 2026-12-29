@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
+import { arMidnight, periodStartDay } from "@/lib/dates";
 
 export async function GET() {
   const [sales, products] = await Promise.all([
     prisma.sale.findMany({
       where: {
         created_at: {
-          gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          gte: arMidnight(periodStartDay("month")),
         },
       },
       select: {

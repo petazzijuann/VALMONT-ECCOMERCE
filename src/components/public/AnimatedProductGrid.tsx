@@ -72,16 +72,12 @@ export default function AnimatedProductGrid({ products }: { products: ProductPub
     <section
       id="nuevos"
       ref={sectionRef}
-      className="relative flex flex-col justify-center overflow-hidden bg-brand-cream py-16 md:min-h-[calc(100svh-96px)] md:py-10"
+      className="relative flex flex-col justify-center overflow-hidden bg-brand-cream py-16 md:min-h-[calc(100svh-96px)] md:py-6"
     >
-      <div className="mx-auto mb-10 flex w-full max-w-7xl items-end justify-between gap-6 px-4 sm:px-6 lg:px-8">
-        <div>
-          <p className="label-tag mb-3 text-[11px] tracking-[0.3em] text-green-mid">RECIÉN LLEGADOS</p>
-          <h2 className="ni-head font-bebas text-[clamp(48px,8vw,120px)] leading-[0.85] text-brand-green">
-            <span className="line-mask"><span>NUEVOS</span></span>
-            <span className="line-mask"><span className="text-outline-green">INGRESOS</span></span>
-          </h2>
-        </div>
+      <div className="mx-auto mb-6 flex w-full max-w-7xl items-end justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <h2 className="ni-head font-bebas text-[clamp(52px,min(8vw,13svh),110px)] leading-[0.85] text-brand-green">
+          <span className="line-mask"><span>NUEVOS INGRESOS</span></span>
+        </h2>
         <div className="hidden items-end gap-6 md:flex">
           <p className="font-bebas text-6xl leading-none text-brand-green tabular-nums">
             {String(current).padStart(2, "0")}
@@ -100,12 +96,10 @@ export default function AnimatedProductGrid({ products }: { products: ProductPub
         ref={trackRef}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 scrollbar-none sm:px-6 md:snap-none md:overflow-visible md:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] md:pr-8"
       >
-        {products.map((product, i) => (
+        {products.map((product) => (
           <div
             key={product.id}
-            className={`ni-card w-[72vw] shrink-0 snap-start sm:w-[44vw] md:w-[26vw] lg:w-[22vw] ${
-              i % 2 === 1 ? "md:mt-16" : ""
-            }`}
+            className="ni-card w-[68vw] shrink-0 snap-start scroll-ml-4 sm:w-[44vw] md:w-[min(28vw,calc((100svh-370px)*0.75))]"
           >
             <ProductCard product={product} />
           </div>
@@ -113,7 +107,7 @@ export default function AnimatedProductGrid({ products }: { products: ProductPub
         <Link
           href="/tienda"
           data-cursor="VER"
-          className="ni-card group flex aspect-[3/4] w-[72vw] shrink-0 snap-start self-start items-center justify-center bg-brand-green text-brand-cream sm:w-[44vw] md:w-[26vw] lg:w-[22vw]"
+          className="ni-card group flex aspect-[3/4] w-[68vw] shrink-0 snap-start self-start items-center justify-center bg-brand-green text-brand-cream sm:w-[44vw] md:w-[min(28vw,calc((100svh-370px)*0.75))]"
         >
           <span className="text-center font-bebas text-5xl leading-none transition-transform duration-500 group-hover:scale-110">
             VER TODA
@@ -123,7 +117,7 @@ export default function AnimatedProductGrid({ products }: { products: ProductPub
         </Link>
       </div>
 
-      <div className="mx-auto mt-8 hidden h-px w-full max-w-7xl bg-brand-green/20 md:block">
+      <div className="mx-auto mt-5 hidden h-px w-full max-w-7xl bg-brand-green/20 md:block">
         <div className="ni-progress h-full origin-left scale-x-0 bg-brand-green" />
       </div>
     </section>

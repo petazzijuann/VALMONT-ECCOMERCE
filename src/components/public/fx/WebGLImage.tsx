@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 
 /**
  * Foto con efectos WebGL (three.js):
@@ -19,6 +19,8 @@ import Image from "next/image";
 
 interface Props {
   src: string;
+  /** Versión vertical para el celular (menos de 768px). */
+  mobileSrc?: string;
   alt: string;
   priority?: boolean;
   sizes?: string;
@@ -107,6 +109,7 @@ const FRAG = /* glsl */ `
 
 export default function WebGLImage({
   src,
+  mobileSrc,
   alt,
   priority = false,
   sizes = "100vw",
@@ -165,12 +168,15 @@ export default function WebGLImage({
 
       // La textura usa la versión optimizada de next/image si existe.
       const loader = new THREE.TextureLoader();
-      const texture = await loader.loadAsync(src).catch(() => null);
+      const narrow = window.matchMedia("(max-width: 767px)").matches;
+      const texture = await loader.loadAsync(narrow && mobileSrc ? mobileSrc : src).catch(() => null);
       if (!texture || disposed) {
         renderer.dispose();
         return;
       }
-      texture.colorSpace = THREE.SRGBColorSpace;
+      // Sin conversión de color: el shader trabaja y devuelve los mismos valores
+      // de la foto. Marcarla como sRGB la pasaba a lineal y se veía casi negra.
+      texture.colorSpace = THREE.NoColorSpace;
       texture.minFilter = THREE.LinearFilter;
       texture.generateMipmaps = false;
       uniforms.uTex.value = texture;
@@ -178,7 +184,6 @@ export default function WebGLImage({
       uniforms.uImg.value.set(img.width, img.height);
 
       host.appendChild(renderer.domElement);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
 
       const resize = () => {
         const { width, height } = wrap.getBoundingClientRect();
@@ -259,19 +264,33 @@ export default function WebGLImage({
       lazy.disconnect();
       cleanup?.();
     };
-  }, [src, strength, zoom, fx, fy]);
+  }, [src, mobileSrc, strength, zoom, fx, fy]);
+
+  const imgClass = `object-cover transition-opacity duration-700 ${glReady ? "opacity-0" : "opacity-100 kenburns"}`;
 
   return (
     <div ref={wrapRef} className={`relative overflow-hidden ${className}`}>
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        priority={priority}
-        sizes={sizes}
-        style={{ objectPosition: `${fx * 100}% ${fy * 100}%` }}
-        className={`object-cover transition-opacity duration-700 ${glReady ? "opacity-0" : "opacity-100 kenburns"}`}
-      />
+      {mobileSrc ? (
+        <picture>
+          <source media="(max-width: 767px)" srcSet={getImageProps({ src: mobileSrc, alt, fill: true, sizes }).props.srcSet} />
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          <img
+            {...getImageProps({ src, alt, fill: true, sizes, loading: "eager", fetchPriority: "high" }).props}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectPosition: `${fx * 100}% ${fy * 100}%` }}
+            className={imgClass}
+          />
+        </picture>
+      ) : (
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          preload={priority}
+          sizes={sizes}
+          style={{ objectPosition: `${fx * 100}% ${fy * 100}%` }}
+          className={imgClass}
+        />
+      )}
       <div
         ref={canvasHostRef}
         aria-hidden

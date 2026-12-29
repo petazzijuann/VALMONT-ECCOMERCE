@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
+import { arDay } from "@/lib/dates";
 
 // Neutraliza inyección de fórmulas al abrir el CSV en Excel/Sheets:
 // celdas que empiezan con = + - @ se prefijan con apóstrofo.
@@ -47,7 +48,7 @@ export async function GET(request: NextRequest) {
     const rows = serialized.map((s) =>
       [
         s.id,
-        s.created_at.slice(0, 10),
+        arDay(new Date(s.created_at)),
         `"${csvSafe(s.product_name).replace(/"/g, '""')}"`,
         s.color ?? "",
         s.size,

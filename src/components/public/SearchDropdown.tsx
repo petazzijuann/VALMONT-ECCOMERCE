@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { cloudinaryLoader } from "@/lib/cloudinary/loader";
+import { formatARS } from "@/lib/utils";
 
 interface SearchResult {
   id: string;
@@ -67,11 +69,11 @@ export default function SearchDropdown({ query, results, loading, onClose }: Pro
                   {item.images[0] ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={item.images[0]}
+                      src={cloudinaryLoader({ src: item.images[0], width: 128 })}
                       alt={item.name}
-                      width={40}
-                      height={40}
-                      className="w-10 h-10 object-cover shrink-0"
+                      width={48}
+                      height={64}
+                      className="h-16 w-12 shrink-0 object-cover"
                     />
                   ) : (
                     <div className="w-10 h-10 bg-green-mid shrink-0" />
@@ -79,7 +81,7 @@ export default function SearchDropdown({ query, results, loading, onClose }: Pro
                   <div className="flex-1 min-w-0">
                     <p className="text-brand-cream text-sm font-medium truncate">{item.name}</p>
                     <p className="text-cream-dark text-xs">
-                      ${item.price_sale.toLocaleString("es-AR")}
+                      {formatARS(item.price_sale)}
                     </p>
                   </div>
                 </button>

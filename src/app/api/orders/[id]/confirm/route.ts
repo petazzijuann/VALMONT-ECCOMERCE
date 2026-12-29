@@ -1,9 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma/client";
+import { notifyAdmin } from "@/lib/telegram/notify";
+
+// Solo se aceptan archivos subidos por /api/upload (nuestro Cloudinary): si no,
+// se podría guardar cualquier link para que lo abra el administrador.
+const PROOF_PREFIX = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/`;
 
 const schema = z.object({
-  payment_proof_url: z.string().url(),
+  payment_proof_url: z.string().url().refine(
+    (u) => u.startsWith(PROOF_PREFIX) && u.includes("/valmont/comprobantes/"),
+    "Comprobante inválido"
+  ),
 });
 
 export async function POST(
@@ -26,10 +34,17 @@ export async function POST(
   // pago ni se despacha automáticamente: un administrador debe verificar el
   // comprobante y confirmar desde el panel (PATCH /api/admin/orders/[id]).
   // De lo contrario, cualquiera con el ID de un pedido podría marcarlo pago.
-  await prisma.order.update({
-    where: { id },
+  const saved = await prisma.order.updateMany({
+    where: { id, status: "pending_payment" },
     data: { payment_proof_url: parsed.data.payment_proof_url },
   });
+  if (saved.count === 0) {
+    return NextResponse.json({ error: "Este pedido ya fue procesado" }, { status: 409 });
+  }
+
+  after(() => notifyAdmin(
+    `🧾 Comprobante del pedido #${id.slice(0, 8).toUpperCase()} (${order.customer_name}):\n${parsed.data.payment_proof_url}`
+  ));
 
   return NextResponse.json({ ok: true });
 }

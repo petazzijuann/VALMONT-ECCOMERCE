@@ -4,8 +4,7 @@ export interface ShippingZone {
   domicilio: number;
 }
 
-// Precios base por 1 unidad estándar (50×30×5 cm, 500 g).
-// El costo total escala multiplicando por cantidad de unidades en el carrito.
+// Precio por pedido: es el mismo lleve una prenda o varias.
 const ZONES: Array<{ min: number; max: number; zone: ShippingZone }> = [
   { min:    0, max: 1999, zone: { label: "Buenos Aires / CABA", sucursal:  9200, domicilio: 12700 } },
   { min: 2000, max: 3599, zone: { label: "Centro / Litoral",    sucursal:  9300, domicilio: 12700 } },

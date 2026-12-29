@@ -82,6 +82,14 @@ export function productHasSizeInStock(
   return getPurchasableColors(product).some((c) => qty(c.stock[size]) > 0);
 }
 
+/** Unidades en total, sumando todos los colores y talles. */
+export function productUnits(product: Parameters<typeof getPurchasableColors>[0]): number {
+  return getPurchasableColors(product).reduce(
+    (sum, c) => sum + Object.values(c.stock).reduce((n: number, q) => n + Math.max(0, qty(q)), 0),
+    0
+  );
+}
+
 /** Talles con stock en cualquier color, ordenados. */
 export function productSizesInStock(product: Parameters<typeof getPurchasableColors>[0]): string[] {
   const set = new Set<string>();

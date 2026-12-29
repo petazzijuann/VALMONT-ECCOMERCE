@@ -17,3 +17,8 @@ export function calculateMargin(salePrice: number, costPrice: number): number {
   if (costPrice === 0) return 0;
   return Math.round(((salePrice - costPrice) / salePrice) * 100);
 }
+
+/** Para comparar textos sin importar mayúsculas ni tildes. */
+export function normalizeText(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}

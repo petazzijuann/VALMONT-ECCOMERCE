@@ -6,16 +6,15 @@ import { useGSAP } from "@gsap/react";
 import { gsap } from "@/lib/gsap";
 import WebGLImage from "./fx/WebGLImage";
 import Magnetic from "./fx/Magnetic";
+import { HERO } from "@/data/campaign";
 
 const TITLE = "VALMONT";
 
 /**
  * Portada: foto de campaña a pantalla completa con efecto WebGL, título
  * gigante que entra letra por letra y parallax al scrollear.
- * Para cambiar la foto, reemplazá HERO_IMAGE (ideal: vertical/horizontal,
- * luz dura, fondo urbano, espacio libre para el texto).
+ * Las fotos (una ancha y una vertical para el celular) están en data/campaign.
  */
-const HERO_IMAGE = "/publicidades/carrusel/imagen-1.jpeg";
 
 export default function HeroSection() {
   const ref = useRef<HTMLElement>(null);
@@ -43,30 +42,31 @@ export default function HeroSection() {
   return (
     <section
       ref={ref}
-      className="relative h-[calc(100svh-6rem)] min-h-[600px] bg-green-dark text-brand-cream overflow-hidden"
+      className="relative flex min-h-[max(560px,calc(100svh-6rem))] flex-col overflow-hidden bg-green-dark text-brand-cream"
     >
       {/* Foto */}
       <div className="hero-media absolute inset-0 will-change-transform">
         <WebGLImage
-          src={HERO_IMAGE}
-          alt="Campaña VALMONT — nueva colección"
+          src={HERO.src}
+          mobileSrc={HERO.mobileSrc}
+          alt={HERO.alt}
           priority
           strength={1.1}
-          focus={{ x: 0.5, y: 0.18 }}
+          focus={{ x: 0.62, y: 0.12 }}
           className="h-full w-full"
         />
       </div>
 
       {/* Sombras para que el texto se lea */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-green-dark via-green-dark/25 to-green-dark/40" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-green-dark/70 via-transparent to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-green-dark via-green-dark/30 via-45% to-transparent to-75%" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-green-dark/50 via-transparent via-50% to-transparent max-md:hidden" />
       <div className="hero-shade pointer-events-none absolute inset-0 bg-green-dark opacity-0" />
 
       {/* Telón de entrada */}
       <div className="hero-curtain pointer-events-none absolute inset-0 z-30 origin-top scale-y-0 bg-green-dark" />
 
       {/* Fila superior */}
-      <div className="relative z-10 mx-auto flex max-w-7xl items-start justify-between px-4 pt-8 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl items-start justify-between px-4 pt-6 sm:px-6 md:pt-8 lg:px-8">
         <p className="hero-fade label-tag text-[11px] tracking-[0.3em] text-cream-dark">
           NUEVA COLECCIÓN · 2026
         </p>
@@ -76,16 +76,16 @@ export default function HeroSection() {
       </div>
 
       {/* Texto principal */}
-      <div className="hero-copy relative z-10 mx-auto mt-[12vh] max-w-7xl px-4 sm:px-6 lg:px-8">
-        <h2 className="font-bebas text-[clamp(44px,7vw,104px)] leading-[0.9]">
+      <div className="hero-copy relative z-10 mx-auto mt-auto w-full max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+        <h2 className="font-bebas text-[clamp(44px,min(7vw,11svh),104px)] leading-[0.9]">
           <span className="hero-line line-mask"><span>URBANO</span></span>
           <span className="hero-line line-mask"><span className="text-outline-cream">ELEGANTE</span></span>
         </h2>
-        <p className="hero-fade mt-6 max-w-sm text-sm leading-relaxed text-brand-cream/80 sm:text-base">
-          Indumentaria para quienes definen su propio estilo. Prendas pensadas
-          para la calle, terminadas como para una vidriera.
+        <p className="hero-fade mt-4 max-w-sm text-sm leading-relaxed text-brand-cream/80 sm:text-base">
+          Remeras, buzos y pantalones elegidos uno por uno. Entran pocas unidades
+          por talle y se van rápido.
         </p>
-        <div className="hero-fade mt-8 flex flex-wrap items-center gap-4">
+        <div className="hero-fade mt-6 flex flex-wrap items-center gap-3 md:gap-4">
           <Magnetic>
             <Link
               href="/tienda"
@@ -110,8 +110,9 @@ export default function HeroSection() {
       {/* Título gigante */}
       <h1
         aria-label={TITLE}
-        className="hero-title pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center overflow-hidden pb-[1.5vw] pt-[2vw] font-bebas leading-[0.85] text-brand-cream"
-        style={{ fontSize: "clamp(96px, 21vw, 360px)" }}
+        className="hero-title pointer-events-none relative z-10 mt-4 flex justify-center overflow-hidden pb-[1vw] pt-[1vw] font-bebas leading-[0.85] text-brand-cream md:mt-2"
+        // Se achica en pantallas bajas para que entre entero junto con los botones.
+        style={{ fontSize: "max(min(29vw, 120px), min(29vw, 38svh, 94svh - 430px, 360px))" }}
       >
         {TITLE.split("").map((letter, i) => (
           <span key={i} aria-hidden className="hero-letter inline-block">

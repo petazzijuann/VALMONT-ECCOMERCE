@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 import { verifyWebhookSignature } from "@/lib/astropay/client";
 import { fulfillOrder } from "@/lib/orders/fulfill";
+import { notifyAdmin } from "@/lib/telegram/notify";
 
 export async function POST(request: NextRequest) {
   const payload = await request.text();
@@ -30,6 +31,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
+  if (!order) {
+    return NextResponse.json({ error: "Pedido inexistente" }, { status: 404 });
+  }
+
   if (paymentId) {
     await prisma.order.update({
       where: { id: orderId },
@@ -38,6 +44,13 @@ export async function POST(request: NextRequest) {
   }
 
   await fulfillOrder(orderId, "astropay");
+
+  // Pago de un pedido ya cancelado: su stock se liberó, lo resuelve una persona.
+  if (order.status === "cancelled") {
+    after(() => notifyAdmin(
+      `⚠️ Entró un pago de AstroPay para el pedido cancelado #${orderId.slice(0, 8).toUpperCase()}. Revisalo a mano.`
+    ));
+  }
 
   return NextResponse.json({ received: true });
 }

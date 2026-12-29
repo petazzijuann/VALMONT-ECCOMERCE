@@ -1,4 +1,5 @@
 import HeroSection from "@/components/public/HeroSection";
+import ComoComprar from "@/components/public/ComoComprar";
 import MarqueeSection from "@/components/public/MarqueeSection";
 import AnimatedProductGrid from "@/components/public/AnimatedProductGrid";
 import EssenceSection from "@/components/public/EssenceSection";
@@ -54,15 +55,17 @@ export default async function HomePage() {
       {/* 3. Nuevos ingresos (scroll horizontal en compu) */}
       <AnimatedProductGrid products={products} />
 
+      <ComoComprar />
+
       {/* 4. Comprá por categoría */}
       <CategoriasSection items={categories} />
 
       {/* 5. Lookbook Urbano */}
       <SeccionEditorial
-        label="LOOKBOOK · 01"
         title="URBANO"
         description="Siluetas amplias, denim lavado y texturas que aguantan la calle. Para moverse por la ciudad con presencia."
         href="/tienda?categoria=pantalones"
+        linkLabel="Ver pantalones"
         dark
         images={[
           { src: "/publicidades/urbano/imagen-1.jpeg", alt: "Colección Urbano VALMONT - imagen 1" },
@@ -75,10 +78,10 @@ export default async function HomePage() {
 
       {/* 7. Lookbook Old Money */}
       <SeccionEditorial
-        label="LOOKBOOK · 02"
         title="OLD MONEY"
         description="Tejidos nobles, tonos tierra y cortes limpios. Elegancia sin esfuerzo, de día o de noche."
         href="/tienda?categoria=buzos"
+        linkLabel="Ver buzos y sweaters"
         reverse
         images={[
           { src: "/publicidades/oldmoney/imagen-1.jpeg", alt: "Colección Old Money VALMONT - imagen 1" },

@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
-const ROW_A = ["URBANO ELEGANTE", "NUEVA COLECCIÓN", "HECHO EN ARGENTINA", "EDICIÓN LIMITADA"];
+const ROW_A = ["URBANO ELEGANTE", "NUEVA COLECCIÓN", "ROSARIO, ARGENTINA", "POCAS UNIDADES"];
 const ROW_B = ["VALMONT", "DEFINÍ TU ESTILO", "VALMONT", "ROSARIO 2026"];
 
 /**

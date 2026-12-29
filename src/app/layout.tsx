@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bebas_Neue, Inter } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 const bebasNeue = Bebas_Neue({
   weight: "400",
@@ -14,8 +15,6 @@ const inter = Inter({
   display: "swap",
 });
 
-const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? "https://valmont.com.ar";
-
 export const metadata: Metadata = {
   title: {
     template: "%s | VALMONT",
@@ -25,7 +24,7 @@ export const metadata: Metadata = {
     "Tienda de indumentaria urbano-elegante argentina. Remeras, pantalones, buzos y accesorios.",
   keywords:    ["valmont", "indumentaria argentina", "ropa urbana", "streetwear", "moda argentina"],
   authors:     [{ name: "VALMONT" }],
-  metadataBase: new URL(BASE),
+  metadataBase: new URL(SITE_URL),
   openGraph: {
     siteName: "VALMONT",
     type:     "website",

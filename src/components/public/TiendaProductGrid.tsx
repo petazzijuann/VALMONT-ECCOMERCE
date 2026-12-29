@@ -4,18 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ProductCard from "./ProductCard";
 import ProductCardSkeleton from "./ProductCardSkeleton";
+import type { ShopFilters } from "@/lib/site";
 import type { ProductPublic } from "@/types";
-
-interface Filters {
-  categoria?: string;
-  talle?: string;
-  q?: string;
-}
 
 interface Props {
   initialProducts: ProductPublic[];
   initialNextOffset: number | null;
-  filters: Filters;
+  filters: ShopFilters;
 }
 
 /**
@@ -42,6 +37,7 @@ export default function TiendaProductGrid({ initialProducts, initialNextOffset, 
       if (filters.categoria) params.set("categoria", filters.categoria);
       if (filters.talle) params.set("talle", filters.talle);
       if (filters.q) params.set("q", filters.q);
+      if (filters.orden) params.set("orden", filters.orden);
       const res = await fetch(`/api/catalog?${params}`);
       if (!res.ok) throw new Error(String(res.status));
       const page: { items: ProductPublic[]; nextOffset: number | null } = await res.json();
@@ -56,7 +52,7 @@ export default function TiendaProductGrid({ initialProducts, initialNextOffset, 
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [nextOffset, filters.categoria, filters.talle, filters.q]);
+  }, [nextOffset, filters.categoria, filters.talle, filters.q, filters.orden]);
 
   // Pide la página siguiente un poco antes de llegar al final (600px).
   useEffect(() => {
@@ -73,12 +69,8 @@ export default function TiendaProductGrid({ initialProducts, initialNextOffset, 
   if (products.length === 0) {
     return (
       <div className="py-24 text-center animate-[fadeSlideUp_0.6s_ease-out_both]">
-        <p className="font-bebas text-3xl text-muted-foreground mb-4">
-          SIN PRODUCTOS DISPONIBLES
-        </p>
-        <p className="label-tag text-muted-foreground mb-8">
-          No hay productos con estos filtros por el momento.
-        </p>
+        <p className="mb-3 font-bebas text-4xl">No encontramos prendas</p>
+        <p className="mb-8 text-muted-foreground">Probá con otro talle o categoría: ahora mismo no hay stock con estos filtros.</p>
         <Link
           href="/tienda"
           className="inline-block bg-brand-green text-brand-cream px-8 py-3 font-bold tracking-widest text-sm hover:bg-green-mid transition-colors"
@@ -98,7 +90,7 @@ export default function TiendaProductGrid({ initialProducts, initialNextOffset, 
             className="tienda-card card-reveal"
             style={{ animationDelay: `${(i % 12) * 35}ms` }}
           >
-            <ProductCard product={product} priority={i < 4} />
+            <ProductCard product={product} priority={i < 2} />
           </div>
         ))}
         {loading &&
@@ -121,7 +113,7 @@ export default function TiendaProductGrid({ initialProducts, initialNextOffset, 
 
       {nextOffset === null && products.length > 12 && (
         <p className="mt-16 text-center label-tag text-muted-foreground">
-          VISTE TODA LA COLECCIÓN
+          Viste toda la colección
         </p>
       )}
     </>

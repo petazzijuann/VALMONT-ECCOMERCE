@@ -29,7 +29,16 @@ export default function CustomCursor() {
     const xTo = gsap.quickTo(dot, "x", { duration: 0.35, ease: "power3.out" });
     const yTo = gsap.quickTo(dot, "y", { duration: 0.35, ease: "power3.out" });
 
+    // Hasta que se mueve el mouse no se sabe dónde está: el punto queda oculto.
+    gsap.set(dot, { opacity: 0 });
+    let placed = false;
     const onMove = (e: PointerEvent) => {
+      if (!placed) {
+        placed = true;
+        xTo(e.clientX, e.clientX);
+        yTo(e.clientY, e.clientY);
+        gsap.to(dot, { opacity: 1, duration: 0.2 });
+      }
       xTo(e.clientX);
       yTo(e.clientY);
       const el = e.target as HTMLElement | null;

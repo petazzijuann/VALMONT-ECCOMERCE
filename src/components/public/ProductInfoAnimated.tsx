@@ -1,8 +1,5 @@
-"use client";
-
-import { useRef, useState } from "react";
-import { useGSAP } from "@gsap/react";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { ChevronDown, CreditCard, Store, Truck } from "lucide-react";
+import { INSTAGRAM_URL } from "@/lib/site";
 import { formatARS } from "@/lib/utils";
 import AddToCartSection from "./AddToCartSection";
 import type { ProductPublic } from "@/types";
@@ -13,111 +10,70 @@ interface Props {
   onColorChange?: (color: string) => void;
 }
 
-export default function ProductInfoAnimated({ product, selectedColor, onColorChange }: Props) {
-  const containerRef              = useRef<HTMLDivElement>(null);
-  const [displayPrice, setDisplayPrice] = useState(0);
+const PERKS = [
+  { icon: Truck,      text: "Envíos en Rosario y a todo el país por Andreani" },
+  { icon: Store,      text: "Retiro gratis en Rosario" },
+  { icon: CreditCard, text: "Pagás por transferencia bancaria" },
+];
 
-  useGSAP(
-    () => {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (reduced) {
-        setDisplayPrice(product.price_sale);
-        return;
-      }
-
-      const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
-
-      tl.from(".info-cat",  { y: 16, opacity: 0, duration: 0.5 }, 0.1)
-        .from(".info-name", { y: 16, opacity: 0, duration: 0.5 }, 0.2)
-        .from(".info-price",{ y: 16, opacity: 0, duration: 0.5 }, 0.3)
-        .from(".info-cart", { y: 16, opacity: 0, duration: 0.5 }, 0.4)
-        .from(".info-desc", { y: 16, opacity: 0, duration: 0.5 }, 0.5)
-        .from(".info-tags", { opacity: 0, duration: 0.5 }, 0.6);
-
-      // Price count-up
-      const obj = { val: 0 };
-      gsap.to(obj, {
-        val: product.price_sale,
-        duration: 0.8,
-        delay: 0.3,
-        ease: "power1.out",
-        onUpdate: () => setDisplayPrice(Math.round(obj.val)),
-      });
-
-      // Tags stagger on scroll
-      gsap.from(".product-tag", {
-        x: -20,
-        opacity: 0,
-        duration: 0.4,
-        stagger: 0.05,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: ".info-tags",
-          start: "top 90%",
-        },
-      });
-
-      // Descripción fade-up on scroll
-      gsap.from(".info-desc-text", {
-        y: 20,
-        opacity: 0,
-        duration: 0.6,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: ".info-desc",
-          start: "top 90%",
-        },
-      });
-
-      return () => ScrollTrigger.getAll().forEach((t) => t.kill());
-    },
-    { scope: containerRef }
-  );
-
+function Detail({ title, open, children }: { title: string; open?: boolean; children: React.ReactNode }) {
   return (
-    <div ref={containerRef} className="flex flex-col gap-6">
+    <details open={open} className="group border-b border-border">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown size={18} strokeWidth={1.5} className="transition-transform duration-300 group-open:rotate-180" />
+      </summary>
+      <div className="space-y-2 pb-5 text-sm leading-relaxed text-muted-foreground">{children}</div>
+    </details>
+  );
+}
+
+export default function ProductInfoAnimated({ product, selectedColor, onColorChange }: Props) {
+  return (
+    <div className="card-reveal flex flex-col gap-8 md:sticky md:top-28 md:self-start">
       <div>
-        <p className="info-cat label-tag text-muted-foreground mb-2">
-          {product.category.toUpperCase()}
-        </p>
-        <h1 className="info-name font-bebas text-5xl lg:text-6xl leading-none">
-          {product.name}
-        </h1>
-        <p className="info-price price-text text-2xl mt-3">
-          {formatARS(displayPrice)}
-        </p>
+        <h1 className="text-balance font-bebas text-5xl leading-[0.95] lg:text-6xl">{product.name}</h1>
+        <p className="price-text mt-3 text-2xl">{formatARS(product.price_sale)}</p>
       </div>
 
-      <div className="info-cart">
-        <AddToCartSection
-          product={product}
-          selectedColor={selectedColor ?? null}
-          onColorChange={onColorChange}
-        />
-      </div>
+      <AddToCartSection
+        product={product}
+        selectedColor={selectedColor ?? null}
+        onColorChange={onColorChange}
+      />
 
-      {product.description && (
-        <div className="info-desc border-t border-border pt-6">
-          <p className="label-tag mb-3">DESCRIPCIÓN</p>
-          <p className="info-desc-text text-sm text-muted-foreground leading-relaxed">
-            {product.description}
+      <ul className="flex flex-col gap-3 border-y border-border py-5 text-sm">
+        {PERKS.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-center gap-3">
+            <Icon size={18} strokeWidth={1.5} className="shrink-0 text-brand-green" /> {text}
+          </li>
+        ))}
+      </ul>
+
+      <div className="-mt-8">
+        {product.description && (
+          <Detail title="Descripción" open>
+            <p className="max-w-prose">{product.description}</p>
+          </Detail>
+        )}
+        <Detail title="¿Qué talle me conviene?">
+          <p>
+            Lo más seguro es comparar con una prenda tuya que te quede bien: apoyala estirada sobre una mesa y medí el
+            ancho de axila a axila y el largo (en pantalones, la cintura y el largo de pierna).
           </p>
-        </div>
-      )}
-
-      {product.tags.length > 0 && (
-        <div className="info-tags flex flex-wrap gap-2">
-          {product.tags.map((tag) => (
-            <span
-              key={tag}
-              className="product-tag label-tag border border-border px-3 py-1 text-[10px] text-muted-foreground"
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-      )}
+          <p>
+            Mandanos esas medidas y te decimos qué talle elegir en esta prenda.{" "}
+            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="text-brand-green underline underline-offset-4">
+              Escribinos por Instagram
+            </a>
+          </p>
+        </Detail>
+        <Detail title="Envíos y pago">
+          <p>En Rosario coordinamos la fecha de entrega con vos, o lo retirás gratis en España 1541.</p>
+          <p>Al resto del país va por Andreani y tarda entre 5 y 8 días hábiles. En el carrito ves el costo con tu código postal.</p>
+          <p>Pagás por transferencia: al confirmar te mostramos los datos y reservamos la prenda.</p>
+        </Detail>
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { isMultiColor, productUnits } from "@/lib/stock";
 import type { ProductAdmin, ColorVariant, StockMap } from "@/types";
 
 const HEADERS = [
@@ -8,7 +9,7 @@ const HEADERS = [
 export function formatStockDetalle(p: ProductAdmin): string {
   const variants = (p.color_variants ?? []) as ColorVariant[];
 
-  if (variants.length > 0) {
+  if (isMultiColor(variants)) {
     return variants
       .map((v) => {
         const sizes = Object.entries(v.stock)
@@ -27,14 +28,7 @@ export function formatStockDetalle(p: ProductAdmin): string {
 
 export function buildExportRows(products: ProductAdmin[]): (string | number)[][] {
   return products.map((p) => {
-    const variants = (p.color_variants ?? []) as ColorVariant[];
-    const totalUnits =
-      variants.length > 0
-        ? variants.reduce(
-            (sum, v) => sum + Object.values(v.stock).reduce((a, q) => a + q, 0),
-            0
-          )
-        : Object.values(p.stock as StockMap).reduce((s, q) => s + q, 0);
+    const totalUnits = productUnits(p);
 
     const margin = p.price_sale > 0
       ? Math.round(((p.price_sale - p.price_cost) / p.price_sale) * 100)

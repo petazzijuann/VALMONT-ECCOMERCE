@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Pencil, Trash2, Download } from "lucide-react";
+import { Pencil, Trash2, Download, Search, X } from "lucide-react";
 import useSWR from "swr";
 import type { ProductAdmin } from "@/types";
 import { getPurchasableColors } from "@/lib/stock";
-import { formatARS, calculateMargin } from "@/lib/utils";
+import { formatARS, calculateMargin, normalizeText } from "@/lib/utils";
 import { downloadCSV, downloadXLSX } from "@/lib/export/products";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 import EditProductSheet from "./EditProductSheet";
@@ -32,15 +32,24 @@ export default function ProductsTable() {
     "/api/admin/products",
     fetcher
   );
+  const [search,      setSearch]      = useState("");
   const [exportOpen,  setExportOpen]  = useState(false);
   const exportRef                     = useRef<HTMLDivElement>(null);
   const [toggling,    setToggling]    = useState<string | null>(null);
   const [editProduct, setEditProduct] = useState<ProductAdmin | null>(null);
   const [editOpen,    setEditOpen]    = useState(false);
+  const [editKey,     setEditKey]     = useState(0);
   const [deleteProduct, setDeleteProduct] = useState<ProductAdmin | null>(null);
   const [deleteOpen,    setDeleteOpen]    = useState(false);
   const [deleting,      setDeleting]      = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: "ok" | "err" } | null>(null);
+
+  // Todas las palabras tienen que estar en el nombre, en cualquier orden.
+  const words   = normalizeText(search).split(/\s+/).filter(Boolean);
+  const visible = products?.filter((p) => {
+    const name = normalizeText(p.name);
+    return words.every((w) => name.includes(w));
+  });
 
   function showToast(msg: string, type: "ok" | "err") {
     setToast({ msg, type });
@@ -49,17 +58,19 @@ export default function ProductsTable() {
 
   async function togglePublished(id: string, current: boolean) {
     setToggling(id);
-    await fetch(`/api/admin/products/${id}`, {
+    const res = await fetch(`/api/admin/products/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_published: !current }),
-    });
+    }).catch(() => null);
+    if (!res?.ok) showToast("No se pudo cambiar el estado. Intentá de nuevo.", "err");
     await mutate();
     setToggling(null);
   }
 
   function openEdit(p: ProductAdmin) {
     setEditProduct(p);
+    setEditKey((k) => k + 1);
     setEditOpen(true);
   }
 
@@ -132,6 +143,37 @@ export default function ProductsTable() {
         </div>
       </div>
 
+      {/* Buscador por nombre */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="relative w-full sm:max-w-sm">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
+            placeholder="Buscar producto por nombre"
+            aria-label="Buscar producto por nombre"
+            className="w-full border border-border bg-card py-2.5 pl-10 pr-10 text-base transition-colors focus:border-brand-green focus:outline-none sm:text-sm"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Borrar búsqueda"
+              className="absolute right-0 top-0 flex h-full w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        {products && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {words.length > 0 ? `${visible?.length ?? 0} de ${products.length}` : products.length} productos
+          </p>
+        )}
+      </div>
+
       {/* Toast */}
       {toast && (
         <div
@@ -178,7 +220,14 @@ export default function ProductsTable() {
                     </td>
                   </tr>
                 )
-              : products?.map((p) => {
+              : visible?.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground text-sm">
+                      Ningún producto se llama “{search.trim()}”.
+                    </td>
+                  </tr>
+                )
+              : visible?.map((p) => {
                   // Misma regla que el checkout y la tienda (ver lib/stock.ts)
                   const totalUnits = getPurchasableColors(p).reduce(
                     (sum, c) => sum + Object.values(c.stock).reduce((a, q) => a + (Number(q) || 0), 0),
@@ -244,6 +293,7 @@ export default function ProductsTable() {
 
       {/* Edit Sheet */}
       <EditProductSheet
+        key={editKey}
         product={editProduct}
         open={editOpen}
         onOpenChange={setEditOpen}

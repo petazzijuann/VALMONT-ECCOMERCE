@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma/client";
+import { endOfArDay } from "@/lib/dates";
 
 const couponSchema = z.object({
   code:         z.string().min(1).regex(/^[A-Z0-9]+$/, "Solo letras y números"),
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
       stock:        d.stock,
       min_purchase: d.min_purchase ?? null,
       is_active:    d.is_active,
-      expires_at:   d.expires_at ? new Date(d.expires_at) : null,
+      expires_at:   d.expires_at ? endOfArDay(d.expires_at) : null,
     },
   });
 

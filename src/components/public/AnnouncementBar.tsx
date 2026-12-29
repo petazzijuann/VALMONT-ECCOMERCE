@@ -1,33 +1,19 @@
-"use client";
+const ITEMS = ["Envíos a todo el país", "Retiro gratis en Rosario", "Pocas unidades por talle"];
 
-const TEXT = "🚚 Envíos a todo el país  ★  Pagos con transferencia  ★  ";
-
+/** Franja superior: en compu se lee completa; en el celular se desliza. */
 export default function AnnouncementBar() {
   return (
-    <div className="w-full bg-white border-b border-border overflow-hidden py-1.5" aria-hidden="true">
-      <div
-        className="flex whitespace-nowrap"
-        style={{ animation: "announcement 18s linear infinite" }}
-      >
-        {[0, 1].map((i) => (
-          <span
-            key={i}
-            className="text-[#c1440e] text-[11px] font-medium tracking-widest px-4 shrink-0"
-          >
-            {TEXT.repeat(6)}
-          </span>
+    <div className="h-8 overflow-hidden bg-green-dark text-xs text-brand-cream">
+      <ul className="mx-auto hidden h-full max-w-7xl items-center justify-center gap-10 md:flex">
+        {ITEMS.map((text) => <li key={text}>{text}</li>)}
+      </ul>
+      <div className="vm-announcement flex h-full w-max items-center md:hidden">
+        {[0, 1].map((copy) => (
+          <ul key={copy} aria-hidden={copy === 1} className="flex shrink-0">
+            {ITEMS.map((text) => <li key={text} className="whitespace-nowrap px-6">{text}</li>)}
+          </ul>
         ))}
       </div>
-
-      <style>{`
-        @keyframes announcement {
-          from { transform: translateX(0); }
-          to   { transform: translateX(-50%); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          [style*="announcement"] { animation: none !important; }
-        }
-      `}</style>
     </div>
   );
 }

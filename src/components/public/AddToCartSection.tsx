@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { ShoppingBag, Check } from "lucide-react";
-import { gsap } from "@/lib/gsap";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { Check, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/store/cart";
-import type { ProductPublic, StockMap } from "@/types";
+import { cloudinaryLoader } from "@/lib/cloudinary/loader";
 import { isMultiColor, productHasStock, sizesInStock, sortSizes } from "@/lib/stock";
-
-type BtnStatus = "idle" | "loading" | "done";
+import QuantityStepper from "@/components/checkout/QuantityStepper";
+import type { ProductPublic, StockMap } from "@/types";
 
 interface Props {
   product: ProductPublic;
@@ -15,209 +15,156 @@ interface Props {
   onColorChange?: (color: string) => void;
 }
 
-export default function AddToCartSection({ product, selectedColor, onColorChange }: Props) {
-  const variants         = product.color_variants;
-  const hasMultipleColors = variants.length > 1;
+function stockMessage(units: number): string | null {
+  if (units === 1) return "Es la última unidad en este talle.";
+  if (units <= 3) return `Quedan ${units} unidades en este talle.`;
+  return null;
+}
 
+export default function AddToCartSection({ product, selectedColor, onColorChange }: Props) {
+  const variants      = product.color_variants;
   const multiColor    = isMultiColor(variants);
   const activeVariant = variants.find((v) => v.name === selectedColor);
   // Misma regla que el checkout: multicolor → stock del color; si no → stock general.
   const activeStock   = (multiColor ? (activeVariant?.stock ?? product.stock) : product.stock) as StockMap;
   const activeImage   = activeVariant?.images?.[0] ?? product.images[0] ?? "";
+  const color         = multiColor ? selectedColor : null;
 
-  // Solo se muestran los talles con stock.
-  const allSizes  = sortSizes(sizesInStock(activeStock));
-  const firstAvail = allSizes.find((s) => (activeStock[s] ?? 0) > 0) ?? null;
+  // Solo se ofrecen talles y colores con stock.
+  const sizes  = sortSizes(sizesInStock(activeStock));
+  const colors = variants.filter((v) => sizesInStock(v.stock).length > 0);
 
-  const [selectedSize, setSelectedSize] = useState<string | null>(
-    allSizes.filter((s) => (activeStock[s] ?? 0) > 0).length === 1 ? firstAvail : null
-  );
-  const [quantity, setQuantity]   = useState(1);
-  const [btnStatus, setBtnStatus] = useState<BtnStatus>("idle");
-  const { addItem, openCart }     = useCartStore();
+  const [picked, setPicked]     = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded]       = useState(false);
+  const [askSize, setAskSize]   = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  const noStock = allSizes.length === 0;
+  const { addItem, openCart } = useCartStore();
+  const cartItems = useCartStore((s) => s.items);
 
-  // Verdadero "sin stock global": ningún color ni talle tiene unidades
-  const globalNoStock = !productHasStock(product);
-
-  // Solo se ofrecen los colores que tienen stock.
-  const colorsWithStock = variants.filter((v) => sizesInStock(v.stock).length > 0);
-
-  function handleSizeSelect(size: string) {
-    if ((activeStock[size] ?? 0) === 0) return;
-    setSelectedSize(size);
-    setQuantity(1);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced) {
-      const el = document.getElementById(`size-btn-${product.id}-${size}`);
-      if (el) gsap.fromTo(el, { scale: 1 }, { scale: 1.12, duration: 0.1, yoyo: true, repeat: 1, ease: "power1.out" });
-    }
-  }
+  // Si hay un solo talle, ya queda elegido.
+  const size  = picked && sizes.includes(picked) ? picked : sizes.length === 1 ? sizes[0] : null;
+  const units = size ? activeStock[size] ?? 0 : 0;
+  const inCart = cartItems.find(
+    (i) => i.product_id === product.id && i.size === size && (i.color ?? null) === color
+  )?.quantity ?? 0;
+  const allInCart = !!size && inCart >= units;
 
   function handleAddToCart() {
-    if (!selectedSize || btnStatus !== "idle") return;
-    setBtnStatus("loading");
-
-    setTimeout(() => {
-      addItem({
-        product_id: product.id,
-        slug:       product.slug,
-        name:       product.name,
-        image:      activeImage,
-        size:       selectedSize,
-        color:      hasMultipleColors ? selectedColor : null,
-        price:      product.price_sale,
-        quantity,
-      });
-      openCart();
-      setBtnStatus("done");
-      setTimeout(() => setBtnStatus("idle"), 1500);
-    }, 400);
+    if (!size) { setAskSize(true); return; }
+    if (allInCart) { openCart(); return; }
+    addItem({
+      product_id: product.id,
+      slug:       product.slug,
+      name:       product.name,
+      image:      activeImage,
+      size,
+      color,
+      price:      product.price_sale,
+      quantity,
+      max:        units,
+    });
+    setQuantity(1);
+    setAdded(true);
+    timer.current = setTimeout(() => setAdded(false), 1600);
   }
 
-  if (globalNoStock) {
+  if (!productHasStock(product)) {
     return (
-      <div className="border border-border px-6 py-4 text-center">
-        <p className="label-tag text-muted-foreground">SIN STOCK</p>
+      <div className="border border-border px-6 py-5">
+        <p className="font-medium">Se agotó</p>
+        <p className="mt-1 text-sm text-muted-foreground">Más abajo te dejamos prendas parecidas que sí tenemos.</p>
       </div>
     );
   }
 
-  const isIdle = btnStatus === "idle";
-
   return (
-    <div className="flex flex-col gap-4">
-      {/* Selector de color — siempre visible si hay múltiples colores */}
-      {hasMultipleColors && onColorChange && (
-        <div>
-          <p className="label-tag mb-3">COLOR: {selectedColor?.toUpperCase()}</p>
-          <div className="flex flex-wrap gap-2">
-            {colorsWithStock.map((v) => {
+    <div className="flex flex-col gap-6">
+      {variants.length > 1 && onColorChange && (
+        <fieldset>
+          <legend className="mb-3 text-sm">
+            <span className="text-muted-foreground">Color:</span> <span className="font-medium">{selectedColor}</span>
+          </legend>
+          <div className="flex flex-wrap gap-3">
+            {colors.map((v) => {
               const active = selectedColor === v.name;
               return (
                 <button
                   key={v.name}
                   type="button"
-                  onClick={() => { onColorChange(v.name); setSelectedSize(null); setQuantity(1); }}
-                  className={`px-4 h-10 border label-tag text-sm transition-colors ${
-                    active
-                      ? "bg-brand-green text-brand-cream border-brand-green"
-                      : "border-border hover:border-brand-green hover:bg-brand-green/5"
+                  aria-pressed={active}
+                  aria-label={`Color ${v.name}`}
+                  title={v.name}
+                  onClick={() => { onColorChange(v.name); setQuantity(1); }}
+                  className={`relative h-[76px] w-[57px] overflow-hidden bg-muted outline outline-offset-2 transition-[outline-color] duration-200 ${
+                    active ? "outline-2 outline-brand-green" : "outline-border hover:outline-brand-green/60"
                   }`}
                 >
-                  {v.name.toUpperCase()}
+                  {v.images[0]
+                    ? <Image src={v.images[0]} alt="" fill loader={cloudinaryLoader} sizes="57px" className="object-cover" />
+                    : <span className="text-xs">{v.name}</span>}
                 </button>
               );
             })}
           </div>
-        </div>
+        </fieldset>
       )}
 
-      {/* Si el color activo no tiene stock, avisamos y no mostramos talle/carrito */}
-      {noStock ? (
-        <div className="border border-border px-6 py-4 text-center">
-          <p className="label-tag text-muted-foreground">ESTE COLOR NO TIENE STOCK</p>
-        </div>
-      ) : (
-      <>
-
-      {/* Selector de talle */}
-      <div>
-        <div className="flex items-center mb-3">
-          <p className="label-tag">TALLE</p>
-        </div>
+      <fieldset>
+        <legend className="mb-3 text-sm">
+          <span className="text-muted-foreground">Talle:</span>{" "}
+          <span className="font-medium">{size === "UNICO" ? "Único" : size ?? "elegí el tuyo"}</span>
+        </legend>
         <div className="flex flex-wrap gap-2">
-          {allSizes.map((size) => {
-            const qty       = activeStock[size] ?? 0;
-            const available = qty > 0;
-            const active    = selectedSize === size;
+          {sizes.map((s) => {
+            const active = size === s;
             return (
               <button
-                key={size}
-                id={`size-btn-${product.id}-${size}`}
-                onClick={() => handleSizeSelect(size)}
-                disabled={!available}
-                className={`relative min-w-[3rem] px-3 h-12 border label-tag text-sm transition-colors overflow-hidden ${
+                key={s}
+                id={`size-btn-${product.id}-${s}`}
+                type="button"
+                aria-pressed={active}
+                onClick={() => { setPicked(s); setQuantity(1); setAskSize(false); }}
+                className={`h-12 min-w-14 border px-4 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-brand-green text-brand-cream border-brand-green"
-                    : available
-                    ? "border-border hover:border-brand-green hover:bg-brand-green/5"
-                    : "border-border text-muted-foreground cursor-not-allowed"
+                    ? "border-brand-green bg-brand-green text-brand-cream"
+                    : askSize
+                    ? "border-valmont-error hover:border-brand-green"
+                    : "border-border hover:border-brand-green"
                 }`}
               >
-                {size}
-                {!available && (
-                  <span
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                      background:
-                        "linear-gradient(to top right, transparent calc(50% - 1px), #d4d4cc calc(50% - 1px), #d4d4cc calc(50% + 1px), transparent calc(50% + 1px))",
-                    }}
-                  />
-                )}
+                {s === "UNICO" ? "Único" : s}
               </button>
             );
           })}
         </div>
-      </div>
+        <p aria-live="polite" className={`mt-3 min-h-5 text-sm ${askSize && !size ? "text-valmont-error" : "text-brand-green"}`}>
+          {askSize && !size ? "Primero elegí un talle." : size ? stockMessage(units) : null}
+        </p>
+      </fieldset>
 
-      {/* Selector de cantidad */}
-      {selectedSize && (
-        <div className="flex items-center gap-4">
-          <p className="label-tag">CANTIDAD</p>
-          <div className="flex items-center border border-border">
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="px-4 py-2 text-sm hover:bg-muted transition-colors"
-              aria-label="Restar cantidad"
-            >
-              −
-            </button>
-            <span className="px-4 py-2 text-sm border-x border-border min-w-[3rem] text-center">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.min(activeStock[selectedSize] ?? 1, q + 1))}
-              className="px-4 py-2 text-sm hover:bg-muted transition-colors"
-              aria-label="Sumar cantidad"
-            >
-              +
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Botón agregar */}
-      <button
-        id="add-to-cart-btn"
-        onClick={handleAddToCart}
-        disabled={!selectedSize || !isIdle}
-        className={`relative overflow-hidden group w-full py-4 font-bold tracking-widest text-sm flex items-center justify-center gap-3 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-          btnStatus === "done"
-            ? "bg-green-mid text-brand-cream"
-            : "bg-brand-green text-brand-cream"
-        }`}
-      >
-        {isIdle && selectedSize && (
-          <span className="absolute inset-0 bg-brand-cream -translate-x-full group-hover:translate-x-0 transition-transform duration-100 ease-in-out" aria-hidden />
+      <div className="flex gap-3">
+        {units > 1 && !allInCart && (
+          <QuantityStepper
+            value={quantity}
+            max={units - inCart}
+            label="Cantidad"
+            onChange={(q) => setQuantity(Math.max(1, q))}
+          />
         )}
-
-        <span className={`relative z-10 flex items-center gap-3 transition-colors duration-100 ${isIdle && selectedSize ? "group-hover:text-brand-green" : ""}`}>
-          {btnStatus === "done" ? (
-            <><Check size={18} />✓ AGREGADO</>
-          ) : btnStatus === "loading" ? (
-            <><span className="w-4 h-4 border-2 border-brand-cream/40 border-t-brand-cream rounded-full animate-spin" />AGREGANDO...</>
-          ) : (
-            <><ShoppingBag size={18} />{!selectedSize ? "ELEGÍ UN TALLE" : "AGREGAR AL CARRITO"}</>
-          )}
-        </span>
-      </button>
-
-      </>
-      )}
+        <button
+          id="add-to-cart-btn"
+          type="button"
+          onClick={handleAddToCart}
+          className="flex flex-1 items-center justify-center gap-3 bg-brand-green py-4 text-sm font-bold tracking-widest text-brand-cream transition-[background-color,transform] duration-200 hover:bg-green-mid active:scale-[0.99]"
+        >
+          {added ? <><Check size={18} /> AGREGADO</>
+            : allInCart ? <><ShoppingBag size={18} /> YA ESTÁ EN TU CARRITO</>
+            : <><ShoppingBag size={18} /> AGREGAR AL CARRITO</>}
+        </button>
+      </div>
     </div>
   );
 }

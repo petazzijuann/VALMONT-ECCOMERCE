@@ -13,12 +13,9 @@ export async function GET(
     return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
   }
 
+  // Endpoint público: sin nombre, email, teléfono ni dirección.
   return NextResponse.json({
     id:               order.id,
-    customer_name:    order.customer_name,
-    customer_email:   order.customer_email,
-    customer_phone:   order.customer_phone,
-    customer_address: order.customer_address,
     items:            order.items,
     total_amount:     Number(order.total_amount),
     status:           order.status,

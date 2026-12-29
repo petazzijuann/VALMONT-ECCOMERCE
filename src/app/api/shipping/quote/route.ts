@@ -157,6 +157,6 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[shipping/quote] error:", msg);
-    return NextResponse.json({ options: [], error: msg }, { status: 200 });
+    return NextResponse.json({ options: [], error: "No pudimos cotizar el envío. Intentá de nuevo." }, { status: 200 });
   }
 }
